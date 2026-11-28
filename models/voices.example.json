@@ -1,0 +1,61 @@
+{
+  "voices": [
+    {
+      "id": "piper-bn-google",
+      "label": "Piper Bengali (bn_BD google, medium)",
+      "engine": "piper",
+      "language": "bn",
+      "model": "piper/bn_BD-google-medium.onnx",
+      "speaker": 0,
+      "verified": false,
+      "license": "Check the voice's MODEL_CARD before commercial use"
+    },
+    {
+      "id": "piper-en-lessac",
+      "label": "Piper English (en_US lessac, medium)",
+      "engine": "piper",
+      "language": "en",
+      "model": "piper/en_US-lessac-medium.onnx",
+      "verified": false,
+      "license": "Check the voice's MODEL_CARD before commercial use"
+    },
+    {
+      "id": "mms-bn",
+      "label": "Meta MMS Bengali",
+      "engine": "mms",
+      "language": "bn",
+      "model": "facebook/mms-tts-ben",
+      "verified": false,
+      "license": "CC-BY-NC 4.0 (non-commercial)"
+    },
+    {
+      "id": "mms-en",
+      "label": "Meta MMS English",
+      "engine": "mms",
+      "language": "en",
+      "model": "facebook/mms-tts-eng",
+      "verified": false,
+      "license": "CC-BY-NC 4.0 (non-commercial)"
+    },
+    {
+      "id": "eleven-bn",
+      "label": "ElevenLabs Bengali (Eleven v3)",
+      "engine": "elevenlabs",
+      "language": "bn",
+      "model": "eleven_v3",
+      "provider_voice_id": "PUT-A-VOICE-ID-HERE",
+      "verified": false,
+      "license": "Free plan: no commercial license. Check the plan's terms before publishing."
+    },
+    {
+      "id": "eleven-en",
+      "label": "ElevenLabs English (Eleven v3)",
+      "engine": "elevenlabs",
+      "language": "en",
+      "model": "eleven_v3",
+      "provider_voice_id": "PUT-A-VOICE-ID-HERE",
+      "verified": false,
+      "license": "Free plan: no commercial license. Check the plan's terms before publishing."
+    }
+  ]
+}

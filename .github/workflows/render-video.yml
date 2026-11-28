@@ -1,0 +1,97 @@
+# Renders a story-to-video render package to an MP4 on a GitHub-hosted runner.
+#
+# The API uploads the package as a release asset and starts this workflow with the inputs below.
+# Nothing here runs an AI model and no AI API key is used. The runner only draws frames and
+# encodes with FFmpeg. See docs/github-actions.md for the setup.
+#
+# Step names are read by the API to show progress (apps/api/app/render_engine/github_remote.py,
+# STEPS). Rename a step in both places or neither.
+name: Render video
+
+run-name: stvas-render ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Render job id (also names the artifact)
+        required: true
+        type: string
+      quality:
+        description: preview, standard or final
+        required: true
+        type: string
+      release_tag:
+        description: Release that holds the render package
+        required: true
+        type: string
+      asset_name:
+        description: Name of the package zip in that release
+        required: true
+        type: string
+      package_sha256:
+        description: SHA-256 the package must have
+        required: true
+        type: string
+      callback_url:
+        description: Optional public address of the API for progress messages
+        required: false
+        default: ""
+        type: string
+
+# One run per job. A second dispatch of the same job waits instead of racing.
+concurrency:
+  group: stvas-render-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+# The built-in token only has to read the release that holds the package.
+permissions:
+  contents: read
+
+jobs:
+  render:
+    # Pinned: this is the Ubuntu whose FFmpeg 6.1 package (libx264, aac, librsvg) the renderer was tested with.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: apps/api
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Ubuntu 24.04's FFmpeg has libx264, the AAC encoder and librsvg, which the renderer needs.
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -hide_banner -version | head -n 1
+
+      - name: Render the video
+        working-directory: apps/api
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STVAS_JOB_ID: ${{ inputs.job_id }}
+          STVAS_QUALITY: ${{ inputs.quality }}
+          STVAS_RELEASE_TAG: ${{ inputs.release_tag }}
+          STVAS_ASSET: ${{ inputs.asset_name }}
+          STVAS_PACKAGE_SHA256: ${{ inputs.package_sha256 }}
+          STVAS_CALLBACK_URL: ${{ inputs.callback_url }}
+          STVAS_CALLBACK_SECRET: ${{ secrets.STVAS_CALLBACK_SECRET }}
+          STVAS_OUT_DIR: ${{ github.workspace }}/render-out
+        run: python -m app.render_engine.github_runner
+
+      # Runs even when the render failed, so the API can read result.json and render.log to say why.
+      - name: Upload the result
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-${{ inputs.job_id }}
+          path: render-out/
+          retention-days: 2
+          if-no-files-found: warn
