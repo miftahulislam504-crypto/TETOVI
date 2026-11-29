@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.database import connect, init_db
 from app.repositories import batches as batches_repo
 from app.repositories import renders as renders_repo
-from app.routers import batches, github, health, projects, render, storyboard, templates, visual, voice
+from app.routers import batches, codespace, github, health, projects, render, storyboard, templates, visual, voice
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(batches.router, prefix="/api")
     app.include_router(templates.router, prefix="/api")
     app.include_router(github.router, prefix="/api")
+    app.include_router(codespace.router, prefix="/api")
     return app
 
 

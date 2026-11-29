@@ -15,6 +15,7 @@ import type {
 } from "@/types/visual";
 import type { Batch, BatchInput, BatchSummary } from "@/types/batch";
 import type { Executor, GitHubCheck, QualityId, RenderJob, RenderOverview, RenderSettingsPatch } from "@/types/render";
+import type { CodespaceStatus, CodespaceStop } from "@/types/codespace";
 import type { ProjectFromTemplate, ProjectTemplate, UseTemplateInput } from "@/types/template";
 import type {
   Credits,
@@ -154,6 +155,11 @@ export const api = {
     request<RenderJob>(`/api/projects/${id}/render`, { method: "POST", body: JSON.stringify({ quality, executor }) }),
   /** Asks GitHub whether the token can see the repository, the branch and the workflow. */
   checkGitHub: () => request<GitHubCheck>("/api/github/check", { method: "POST" }),
+  /** Whether the API runs in a Codespace, whether it can stop it, and what a stop would interrupt. */
+  codespaceStatus: () => request<CodespaceStatus>("/api/codespace"),
+  /** Stops the Codespace the API runs in. `force` stops it even though a render is running here. */
+  stopCodespace: (force = false) =>
+    request<CodespaceStop>("/api/codespace/stop", { method: "POST", body: JSON.stringify({ force }) }),
   getRenderJob: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}`),
   cancelRender: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}/cancel`, { method: "POST" }),
   retryRender: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}/retry`, { method: "POST" }),

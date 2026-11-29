@@ -143,6 +143,14 @@ def interrupt_active(conn, keep_remote: bool = False) -> int:
     return cursor.rowcount
 
 
+def count_active(conn) -> dict:
+    """Renders not yet finished, by where they run: {"local": n, "github": n}."""
+    rows = conn.execute("SELECT executor, COUNT(*) AS n FROM render_jobs WHERE status IN ('queued', 'running') "
+                        "GROUP BY executor").fetchall()
+    counts = {row["executor"]: row["n"] for row in rows}
+    return {"local": counts.get("local", 0), "github": counts.get("github", 0)}
+
+
 def remote_jobs(conn) -> List[dict]:
     """GitHub jobs that were started on GitHub and have not finished."""
     rows = conn.execute("SELECT * FROM render_jobs WHERE executor = 'github' AND status = 'running' "

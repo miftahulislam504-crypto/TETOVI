@@ -83,6 +83,12 @@ def cancel_queued_items(conn, batch_id: str, reason: str) -> int:
     return cursor.rowcount
 
 
+def count_active_items(conn) -> int:
+    """Batch items that are waiting or being rendered."""
+    row = conn.execute("SELECT COUNT(*) AS n FROM render_batch_items WHERE status IN ('queued', 'running')").fetchone()
+    return int(row["n"])
+
+
 def interrupt_unstarted(conn) -> int:
     """After a restart no batch is being driven. Items that never started are cancelled, and an item
     that was about to get its job is failed. An item with a job follows that job (see batch.sync)."""

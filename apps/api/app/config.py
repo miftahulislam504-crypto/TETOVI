@@ -1,6 +1,6 @@
 """Runtime settings, read from environment variables."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,6 +39,10 @@ class Settings:
     github: GitHubConfig = GitHubConfig()
     # Phase 8 (ElevenLabs voice). Not usable until an API key is set.
     elevenlabs: ElevenLabsSettings = ElevenLabsSettings()
+    # Stopping the Codespace this API runs in. GitHub sets CODESPACE_NAME inside a Codespace; the button
+    # needs a token that may stop it (CODESPACE_STOP_TOKEN, or else the render token).
+    codespace_name: str = ""
+    codespace_token: str = field(default="", repr=False)
 
 
 def _resolve_path(value: str) -> Path:
@@ -90,4 +94,6 @@ def get_settings() -> Settings:
             cache_dir=_resolve_path(os.getenv("TTS_CACHE_DIR", "storage/tts_cache")),
             database_path=database_path,
         ),
+        codespace_name=os.getenv("CODESPACE_NAME", "").strip(),
+        codespace_token=(os.getenv("CODESPACE_STOP_TOKEN") or os.getenv("GITHUB_RENDER_TOKEN") or "").strip(),
     )
