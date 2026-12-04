@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import threading
 import unittest
@@ -22,6 +23,10 @@ READY = AudioProcessor().available() and FrameRasterizer().available()
 
 
 BENGALI = "নদীটি এক রাতেই রাস্তাটিকে গিলে ফেলেছিল।"
+
+# The Bengali font the project ships with. A CI runner has no Bengali font of its own, so this test uses the bundled one
+# (the same one a real render finds through `fonts_dir`); a test that is skipped there turns the whole run red.
+BUNDLED_FONTS = Path(__file__).resolve().parents[3] / "assets" / "fonts"
 
 
 def streams(path):
@@ -146,7 +151,7 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(any("font" in w for w in done["result"]["warnings"]), done["result"]["warnings"])
         self.assertIn("subtitle:mov_text", streams(Path(done["output_dir"]) / "video.mp4"))
 
-    @unittest.skipUnless(find_font(BENGALI), "no installed font covers Bengali")
+    @unittest.skipUnless(find_font(BENGALI, [BUNDLED_FONTS]), "no font covers Bengali, not even the one in assets/fonts")
     def test_a_bengali_story_gets_its_subtitles_drawn_into_the_picture(self):
         story = three_scene_story()
         story["language"] = "bn"
@@ -155,6 +160,9 @@ class RenderTests(unittest.TestCase):
             for line in scene["dialogue"]:
                 line["text"] = "আমরা কি এখনও পার হতে পারব?"
         env = Env(self, story=story, language="bn")
+        env.config.fonts_dir.mkdir()
+        for font in BUNDLED_FONTS.glob("*.ttf"):
+            shutil.copy(font, env.config.fonts_dir / font.name)
         env.service.save_settings(env.project_id, {"music": "off", "ambience": False})
         done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
         self.assertEqual(done["status"], "succeeded", done["log"])

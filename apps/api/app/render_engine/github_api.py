@@ -86,13 +86,26 @@ def _message(body: bytes) -> str:
     return ""
 
 
-def _explain(status: int, text: str, doing: str) -> str:
-    hint = {
-        401: "GitHub did not accept the token. Check GITHUB_RENDER_TOKEN and that it has not expired.",
-        403: "GitHub refused this. The token may lack a permission (Contents and Actions, read and write), or a rate limit applies.",
-        404: "GitHub could not find it. Check GITHUB_RENDER_REPO, the workflow file name and the branch, and that the token can see the repository.",
-        422: "GitHub did not accept the request.",
-    }.get(status, f"GitHub answered with status {status}.")
+RENDER_HINTS = {
+    401: "GitHub did not accept the token. Check GITHUB_RENDER_TOKEN and that it has not expired.",
+    403: "GitHub refused this. The token may lack a permission (Contents and Actions, read and write), or a rate limit applies.",
+    404: "GitHub could not find it. Check GITHUB_RENDER_REPO, the workflow file name and the branch, and that the token can see the repository.",
+    422: "GitHub did not accept the request.",
+}
+
+# Stopping a Codespace is not a repository call, so the render hints above would send the reader to the wrong setting.
+CODESPACE_HINTS = {
+    401: "GitHub did not accept the token. Check CODESPACE_STOP_TOKEN and that it has not expired.",
+    403: "GitHub refused this. The token needs the permission \"Codespaces lifecycle admin\" (read and write) on the "
+         "repository this Codespace belongs to, or the \"codespace\" scope if it is a classic token. Add it, then try again.",
+    404: "GitHub could not find this Codespace. It may already be stopped or deleted, or CODESPACE_STOP_TOKEN belongs to "
+         "another account than the one that owns the Codespace.",
+    422: "GitHub did not accept the request.",
+}
+
+
+def _explain(status: int, text: str, doing: str, hints: Optional[Dict[int, str]] = None) -> str:
+    hint = (hints or RENDER_HINTS).get(status, f"GitHub answered with status {status}.")
     return f"{doing}: {hint}" + (f" GitHub says: {text}" if text else "")
 
 
@@ -115,7 +128,8 @@ class GitHubClient:
 
     def _request(self, method: str, url: str, *, body=None, headers: Optional[Dict[str, str]] = None,
                  doing: str = "GitHub request", open_body: Optional[Callable[[], object]] = None,
-                 length: Optional[int] = None, timeout: Optional[float] = None):
+                 length: Optional[int] = None, timeout: Optional[float] = None,
+                 hints: Optional[Dict[int, str]] = None):
         """Send one request with retries; returns an open response. The caller closes it."""
         last: Optional[GitHubError] = None
         for attempt in range(1, self.attempts + 1):
@@ -136,7 +150,7 @@ class GitHubClient:
                 exc.close()
                 wait = self._rate_limit_wait(exc)
                 retryable = exc.code in RETRY_STATUSES or wait is not None
-                last = GitHubError(_explain(exc.code, text, doing), exc.code, retryable)
+                last = GitHubError(_explain(exc.code, text, doing, hints), exc.code, retryable)
                 if not retryable:
                     raise last from None
                 delay = wait if wait is not None else self.backoff ** attempt
@@ -167,10 +181,11 @@ class GitHubClient:
             return 30.0
         return 30.0 if exc.code == 429 else None
 
-    def _json(self, method: str, path: str, payload: Optional[dict] = None, *, doing: str):
+    def _json(self, method: str, path: str, payload: Optional[dict] = None, *, doing: str,
+              hints: Optional[Dict[int, str]] = None):
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
         headers = {"Content-Type": "application/json"} if body is not None else None
-        with self._request(method, self._url(path), body=body, headers=headers, doing=doing) as response:
+        with self._request(method, self._url(path), body=body, headers=headers, doing=doing, hints=hints) as response:
             raw = response.read()
             status = response.status
         if status == 204 or not raw:
@@ -312,6 +327,19 @@ class GitHubClient:
 
     def cancel_run(self, run_id: int) -> None:
         self._json("POST", f"/actions/runs/{int(run_id)}/cancel", doing="Stopping the workflow run")
+
+    # ---- this Codespace ----------------------------------------------------------------
+
+    def stop_codespace(self, name: str) -> dict:
+        """Ask GitHub to stop the Codespace called `name` (`POST /user/codespaces/{name}/stop`).
+
+        It belongs to the user, not to a repository, so the path does not start with /repos. GitHub answers
+        at once and shuts the machine down a moment later: whatever runs inside it ends with it.
+        """
+        if not name or any(c in name for c in "/\\ ?#%"):
+            raise GitHubError("Stopping this Codespace: its name is missing or not valid.")
+        url = f"{self.config.api_url.rstrip('/')}/user/codespaces/{urllib.parse.quote(name, safe='')}/stop"
+        return self._json("POST", url, doing="Stopping this Codespace", hints=CODESPACE_HINTS)
 
     # ---- the result --------------------------------------------------------------------
 

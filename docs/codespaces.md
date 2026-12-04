@@ -59,6 +59,20 @@ Browser-এ web app (`...-3000...`) API-কে (`...-8000...`) অন্য ঠ�
 - **Optional (warning):** ঐচ্ছিক জিনিস, যেমন GitHub-এ render বা আসল voice। এগুলো না থাকলেও গল্প থেকে storyboard বানানো যায়।
 - Generate বাটন ধূসর হলে কারণ ওই বাটনের জায়গাতেও লেখা থাকে।
 
+## ৪ক. পাতা থেকে Codespace বন্ধ করা ("Stop Codespace")
+
+Codespace নিজে বন্ধ না করলে সে আপনার বিনামূল্যের ঘণ্টা খরচ করতে থাকে। Codespace-এর ভেতরে পাতার ওপরে একটি সরু বার দেখায় ও **Stop Codespace** বোতাম থাকে। Codespace-এর বাইরে (নিজের কম্পিউটারে) বারটি দেখায় না।
+
+বোতাম কাজ করার জন্য একটি আলাদা token লাগে (Codespace-এর নিজের token এ কাজের জন্য যথেষ্ট না-ও হতে পারে, তাই আলাদা secret):
+
+1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → নতুন token। Repository হিসেবে এই project-এর repo, আর Repository permissions-এ **Codespaces lifecycle admin: Read and write** দিন।
+2. GitHub → Settings → Codespaces → **Secrets** → New secret: নাম `CODESPACE_STOP_TOKEN`, মান ওই token; Repository access-এ এই repo।
+3. Codespace নতুন করে খুলুন (secret শুধু নতুন করে খোলা বা restart-করা Codespace-এ আসে), তারপর API চালু করুন। `CODESPACE_NAME` GitHub নিজেই বসায়।
+
+Token না থাকলে বারটি বলে কোন setting বাকি। **কাজ চলছে এমন অবস্থায় বন্ধ করলে** (এই computer-এ চলা render, শুরু হয়নি এমন batch item, চলতে থাকা গল্প-বিশ্লেষণ) বোতাম কী হারাবে তা দেখিয়ে জিজ্ঞেস করে; আপনি চাইলে তবুও বন্ধ করতে পারেন। GitHub Actions-এ চলতে থাকা render এতে বাধা পায় না, সেটি Codespace ছাড়াই চলে।
+
+পাতা অন্য কোনো সাইট থেকে এই অনুরোধ পাঠাতে পারে না: শুধু `CORS_ORIGINS`-এ লেখা ঠিকানার পাতাই পারে।
+
 ## ৫. Ollama (ছোট model-এর সতর্কতা)
 
 Codespace-এ Ollama নিজে থেকে থাকে না:
