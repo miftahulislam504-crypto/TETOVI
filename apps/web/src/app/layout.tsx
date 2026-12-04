@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Hind_Siliguri, Noto_Serif_Bengali } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
+import { SystemCheck } from "@/components/system-check";
 import "./globals.css";
 
 // Both families cover Bengali and Latin, so mixed-script text renders consistently.
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${ui.variable} ${read.variable}`}>
       <body className="font-sans">
         <SiteHeader />
+        <SystemCheck />
         <main className="mx-auto max-w-4xl px-6 py-12">{children}</main>
       </body>
     </html>

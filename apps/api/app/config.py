@@ -1,9 +1,10 @@
 """Runtime settings, read from environment variables."""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from app.llm.groq import GroqSettings
 from app.render_engine.github_api import DEFAULT_API_URL, GitHubConfig
 from app.tts.elevenlabs import DEFAULT_API_URL as ELEVENLABS_API_URL
 from app.tts.elevenlabs import ElevenLabsSettings
@@ -39,10 +40,25 @@ class Settings:
     github: GitHubConfig = GitHubConfig()
     # Phase 8 (ElevenLabs voice). Not usable until an API key is set.
     elevenlabs: ElevenLabsSettings = ElevenLabsSettings()
-    # Stopping the Codespace this API runs in. GitHub sets CODESPACE_NAME inside a Codespace; the button
-    # needs a token that may stop it (CODESPACE_STOP_TOKEN, or else the render token).
-    codespace_name: str = ""
-    codespace_token: str = field(default="", repr=False)
+    # Phase 9. The model's answer is streamed: `ollama_timeout_seconds` is how long Ollama may stay
+    # silent, this is the limit for the whole answer.
+    ollama_total_timeout_seconds: float = 900.0
+    # Phase 10 (story engine v2). The dataclass defaults keep code that builds Settings by hand on the old
+    # behaviour (the one-call analyzer, Ollama as it was); `get_settings` below turns the new behaviour on.
+    story_engine: str = "legacy"          # "v2" | "legacy"
+    story_drop_speaker_tags: bool = True  # do not read "বন্ধু বলল," aloud before the friend's own line
+    ollama_temperature: float = 0.2
+    ollama_repeat_penalty: float = 0.0    # 0 = not sent; 1.1-1.2 stops the loops of small models
+    ollama_keep_alive: str = ""           # e.g. "10m": keep the model loaded between the many small calls
+    llm_provider: str = "ollama"          # "ollama" | "groq"
+    llm_fallback_to_ollama: bool = True   # Groq limit or outage: carry on with local Ollama
+    llm_cache_enabled: bool = True        # cloud answers the engine accepted are kept, so a rerun is free
+    llm_cache_dir: Path = ROOT_DIR / "storage" / "llm_cache"
+    groq: GroqSettings = GroqSettings()
+
+
+def _flag(name: str, default: bool) -> bool:
+    return os.getenv(name, "1" if default else "0").strip().lower() in ("1", "true", "yes")
 
 
 def _resolve_path(value: str) -> Path:
@@ -60,7 +76,24 @@ def get_settings() -> Settings:
         ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
         ollama_timeout_seconds=float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "300")),
         ollama_num_ctx=int(os.getenv("OLLAMA_NUM_CTX", "8192")),
+        ollama_total_timeout_seconds=float(os.getenv("OLLAMA_TOTAL_TIMEOUT_SECONDS", "900")),
         llm_max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
+        story_engine=os.getenv("STORY_ENGINE", "v2").strip().lower(),
+        story_drop_speaker_tags=_flag("STORY_DROP_SPEAKER_TAGS", True),
+        ollama_temperature=float(os.getenv("OLLAMA_TEMPERATURE", "0.2")),
+        ollama_repeat_penalty=float(os.getenv("OLLAMA_REPEAT_PENALTY", "1.15")),
+        ollama_keep_alive=os.getenv("OLLAMA_KEEP_ALIVE", "10m").strip(),
+        llm_provider=os.getenv("LLM_PROVIDER", "ollama").strip().lower(),
+        llm_fallback_to_ollama=_flag("LLM_FALLBACK_TO_OLLAMA", True),
+        llm_cache_enabled=_flag("LLM_CACHE", True),
+        llm_cache_dir=_resolve_path(os.getenv("LLM_CACHE_DIR", "storage/llm_cache")),
+        groq=GroqSettings(
+            api_key=os.getenv("GROQ_API_KEY", "").strip(), model=os.getenv("GROQ_MODEL", "").strip(),
+            base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/"),
+            timeout_seconds=float(os.getenv("GROQ_TIMEOUT_SECONDS", "60")),
+            max_rate_limit_wait_seconds=float(os.getenv("GROQ_MAX_WAIT_SECONDS", "60")),
+            reasoning_effort=os.getenv("GROQ_REASONING_EFFORT", "").strip(),
+        ),
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         audio_dir=_resolve_path(os.getenv("AUDIO_DIR", "storage/audio")),
         voices_config_path=_resolve_path(os.getenv("VOICES_CONFIG", "models/voices.json")),
@@ -94,6 +127,4 @@ def get_settings() -> Settings:
             cache_dir=_resolve_path(os.getenv("TTS_CACHE_DIR", "storage/tts_cache")),
             database_path=database_path,
         ),
-        codespace_name=os.getenv("CODESPACE_NAME", "").strip(),
-        codespace_token=(os.getenv("CODESPACE_STOP_TOKEN") or os.getenv("GITHUB_RENDER_TOKEN") or "").strip(),
     )

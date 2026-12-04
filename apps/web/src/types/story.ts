@@ -35,6 +35,28 @@ export interface DialogueLine {
   emotion: Emotion;
 }
 
+export interface DirectedCharacter {
+  id: string;
+  pose: string;
+  expression: string;
+}
+
+/** The director's tags (story engine v2). Every id comes from the closed vocabulary; "unknown" is never a quiet default. */
+export interface SceneDirection {
+  location: string;
+  weather: string;
+  props: string[];
+  characters: DirectedCharacter[];
+  shot: string;
+  metaphor: string | null;
+  sfx: string[];
+  music_mood: string;
+  note: string;
+  flags: string[];
+  /** Where each tag came from: hint (the writer said it), model, inherited. */
+  sources: Record<string, string>;
+}
+
 export interface Scene {
   id: string;
   title: string;
@@ -49,6 +71,8 @@ export interface Scene {
   camera: CameraMove;
   estimated_duration_seconds: number;
   transition: Transition;
+  /** Present on storyboards made by story engine v2; older ones have none. */
+  direction?: SceneDirection | null;
 }
 
 export interface Story {

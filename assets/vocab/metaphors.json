@@ -1,0 +1,208 @@
+{
+  "kind": "metaphors",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "crowd_silhouettes_speech",
+      "label_en": "a crowd of silhouettes with speech bubbles",
+      "synonyms_en": [
+        "crowd talking",
+        "what will people say",
+        "gossiping crowd",
+        "people judging"
+      ],
+      "synonyms_bn": [
+        "মানুষ কী বলবে",
+        "সমাজ কী ভাববে",
+        "লোকে কী বলবে",
+        "ভিড়",
+        "অন্যরা কী ভাববে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "split_road",
+      "label_en": "a road splitting in two",
+      "synonyms_en": [
+        "fork in the road",
+        "split road",
+        "two paths",
+        "choosing a path"
+      ],
+      "synonyms_bn": [
+        "দুই ভাগ হওয়া রাস্তা",
+        "দুটি পথ",
+        "নতুন রাস্তা",
+        "পথের মোড়"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "queue_same_path",
+      "label_en": "a line of people walking the same path",
+      "synonyms_en": [
+        "same path for everyone",
+        "queue of people",
+        "everyone follows the same road"
+      ],
+      "synonyms_bn": [
+        "একই পথে",
+        "একই ছকে",
+        "সবাই একই পথে হাঁটে",
+        "সারি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "puppet_strings",
+      "label_en": "a figure moved by puppet strings",
+      "synonyms_en": [
+        "puppet strings",
+        "being controlled",
+        "puppet"
+      ],
+      "synonyms_bn": [
+        "পুতুলের সুতো",
+        "সুতোয় বাঁধা",
+        "পুতুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "mask_and_stage",
+      "label_en": "a mask held on a stage",
+      "synonyms_en": [
+        "mask",
+        "acting a role",
+        "stage and mask",
+        "pretending"
+      ],
+      "synonyms_bn": [
+        "মুখোশ",
+        "অভিনয় করছে",
+        "অন্যের গল্পে অভিনয়"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "blank_notebook",
+      "label_en": "a blank notebook",
+      "synonyms_en": [
+        "blank page",
+        "empty notebook",
+        "unwritten story"
+      ],
+      "synonyms_bn": [
+        "ফাঁকা খাতা",
+        "সাদা পাতা",
+        "নিজের গল্প"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "clock_ticking",
+      "label_en": "a ticking wall clock",
+      "synonyms_en": [
+        "ticking clock",
+        "time passing",
+        "clock close-up"
+      ],
+      "synonyms_bn": [
+        "সময় বয়ে যায়",
+        "ঘড়ির কাঁটা",
+        "টিকটিক"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "chains",
+      "label_en": "chains",
+      "synonyms_en": [
+        "chains",
+        "shackles",
+        "bound",
+        "trapped"
+      ],
+      "synonyms_bn": [
+        "শিকল",
+        "বন্দি",
+        "বেড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "staircase",
+      "label_en": "a staircase going up",
+      "synonyms_en": [
+        "staircase",
+        "climbing steps",
+        "ladder",
+        "step by step"
+      ],
+      "synonyms_bn": [
+        "সিঁড়ি",
+        "ধাপে ধাপে",
+        "উপরে ওঠা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sunrise",
+      "label_en": "a sunrise",
+      "synonyms_en": [
+        "sunrise",
+        "new dawn",
+        "new beginning"
+      ],
+      "synonyms_bn": [
+        "সূর্যোদয়",
+        "নতুন সকাল",
+        "নতুন শুরু"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "mirror_self",
+      "label_en": "a person facing a mirror",
+      "synonyms_en": [
+        "mirror reflection",
+        "facing oneself",
+        "self reflection"
+      ],
+      "synonyms_bn": [
+        "আয়নায় নিজেকে",
+        "নিজের মুখোমুখি",
+        "প্রতিচ্ছবি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "pulling_hands",
+      "label_en": "hands pulling from every side",
+      "synonyms_en": [
+        "pulling hands",
+        "everyone pulling",
+        "pressure from all sides"
+      ],
+      "synonyms_bn": [
+        "চারদিক থেকে টানা",
+        "টানা হাত",
+        "চাপ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

@@ -213,7 +213,8 @@ class BatchService:
             repo.set_item(self.conn, batch_id, position, status="failed", error="The project no longer exists.",
                           finished_at=_now())
             return
-        repo.set_item(self.conn, batch_id, position, status="running", started_at=_now())
+        if not repo.start_item(self.conn, batch_id, position, _now()):
+            return  # Stop cancelled this item after it was read: it must not come back to life
         job = None
         while job is None:
             try:

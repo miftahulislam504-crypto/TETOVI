@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CharacterEditor } from "@/components/character-editor";
 import { SceneEditor } from "@/components/scene-editor";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatSeconds, humanize } from "@/lib/format";
 import type { AspectRatio, Character, Scene, Story } from "@/types/story";
@@ -24,6 +25,38 @@ function Frame({ scene, number, ratio }: { scene: Scene; number: number; ratio: 
         <p className="text-xs text-neutral-400">{humanize(scene.time_of_day)}</p>
         <p className="text-xs text-neutral-400">{humanize(scene.camera)}</p>
       </div>
+    </div>
+  );
+}
+
+/** The director's tags for a scene, as small labels. A place the engine could not name is shown, never hidden. */
+function Tags({ scene }: { scene: Scene }) {
+  const d = scene.direction;
+  if (!d) return null;
+  const flagged = d.flags.filter((flag) => flag.startsWith("review:"));
+  const chip = "rounded border border-neutral-300 px-2 py-0.5 text-xs text-neutral-700";
+  return (
+    <div className="flex flex-wrap gap-2">
+      <span className={cn(chip, d.location === "unknown" && "border-black font-semibold text-black")}>
+        {d.location === "unknown" ? "Place not known" : `Place: ${humanize(d.location)}`}
+        {d.sources.location === "hint" ? " (from your direction)" : ""}
+      </span>
+      {d.props.map((prop) => (
+        <span key={prop} className={chip}>
+          {humanize(prop)}
+        </span>
+      ))}
+      {d.characters
+        .filter((c) => c.pose !== "unknown")
+        .map((c) => (
+          <span key={c.id} className={chip}>
+            {c.id}: {humanize(c.pose)}
+          </span>
+        ))}
+      {d.metaphor ? <span className={chip}>Image: {humanize(d.metaphor)}</span> : null}
+      {flagged.length > 0 ? (
+        <span className={cn(chip, "border-black font-semibold text-black")}>Needs review ({flagged.length})</span>
+      ) : null}
     </div>
   );
 }
@@ -50,6 +83,14 @@ type Editing = { kind: "scene" | "character"; id: string } | null;
 export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: Props) {
   const [editing, setEditing] = useState<Editing>(null);
   const names = new Map(story.characters.map((c) => [c.id, c.name]));
+  const [places, setPlaces] = useState<{ id: string; label: string }[] | undefined>(undefined);
+  const hasDirection = story.scenes.some((scene) => scene.direction);
+
+  // The list of places is only needed to edit a scene that carries the engine's tags.
+  useEffect(() => {
+    if (!onSaveScene || !hasDirection) return;
+    api.vocabulary().then((vocab) => setPlaces(vocab.locations)).catch(() => setPlaces(undefined));
+  }, [onSaveScene, hasDirection]);
 
   async function saveScene(scene: Scene) {
     await onSaveScene?.(scene);
@@ -133,6 +174,7 @@ export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: P
                 {isEditing ? (
                   <SceneEditor
                     scene={scene}
+                    places={places}
                     characters={story.characters}
                     onSave={saveScene}
                     onCancel={() => setEditing(null)}
@@ -156,6 +198,7 @@ export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: P
                       </ul>
                     ) : null}
                     <p className="text-sm leading-relaxed text-neutral-600">{scene.visual_description}</p>
+                    <Tags scene={scene} />
                     <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                       <Meta label="Emotion" value={humanize(scene.emotion)} />
                       <Meta label="Mood" value={humanize(scene.mood)} />

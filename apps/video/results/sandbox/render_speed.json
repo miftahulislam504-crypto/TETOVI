@@ -1,0 +1,7 @@
+{
+  "command": "npx remotion render src/index.ts Spike out/spike60.mp4 --props={\"seconds\":60} --browser-executable=/tmp/chromium --log=error",
+  "exit_code": 0,
+  "wall_seconds": 227.4,
+  "peak_memory_mb": 1723,
+  "cpu_cores": 1
+}

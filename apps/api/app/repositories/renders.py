@@ -69,10 +69,22 @@ def latest_success(conn, project_id: str) -> Optional[dict]:
     return _to_job(row) if row else None
 
 
-def mark_running(conn, job_id: str) -> None:
-    conn.execute("UPDATE render_jobs SET status = 'running', stage = 'check', started_at = ? "
-                 "WHERE id = ? AND status = 'queued'", (_now(), job_id))
+def mark_running(conn, job_id: str) -> bool:
+    """Queued to running. False when the job is no longer queued (Stop got there first)."""
+    cursor = conn.execute("UPDATE render_jobs SET status = 'running', stage = 'check', started_at = ? "
+                          "WHERE id = ? AND status = 'queued'", (_now(), job_id))
     conn.commit()
+    return cursor.rowcount > 0
+
+
+def cancel_queued(conn, job_id: str, error: str) -> bool:
+    """Cancel a job that has not started. The check is in the update itself: a worker may have
+    started the job a moment ago, and that job must stay running so its worker can stop it."""
+    cursor = conn.execute(
+        "UPDATE render_jobs SET status = 'cancelled', stage = 'cancelled', error = ?, finished_at = ? "
+        "WHERE id = ? AND status = 'queued'", (error, _now(), job_id))
+    conn.commit()
+    return cursor.rowcount > 0
 
 
 def update_progress(conn, job_id: str, stage: str, progress: float) -> None:
@@ -141,14 +153,6 @@ def interrupt_active(conn, keep_remote: bool = False) -> int:
         "WHERE status IN ('queued', 'running')" + keep, ("The API restarted while this render was in progress.", _now()))
     conn.commit()
     return cursor.rowcount
-
-
-def count_active(conn) -> dict:
-    """Renders not yet finished, by where they run: {"local": n, "github": n}."""
-    rows = conn.execute("SELECT executor, COUNT(*) AS n FROM render_jobs WHERE status IN ('queued', 'running') "
-                        "GROUP BY executor").fetchall()
-    counts = {row["executor"]: row["n"] for row in rows}
-    return {"local": counts.get("local", 0), "github": counts.get("github", 0)}
 
 
 def remote_jobs(conn) -> List[dict]:

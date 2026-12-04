@@ -20,6 +20,7 @@ except ImportError:  # fastapi, pydantic or httpx is not installed in this envir
 
 from app.visual_engine.raster import FrameRasterizer
 from app.voice_engine.audio import AudioProcessor
+from api_helpers import analyze
 from fakes import FakeLLM, valid_story_json
 
 PROJECT = {"title": "River", "story_text": "A boy crosses a river.", "language": "en", "voice_id": "placeholder-en"}
@@ -64,7 +65,7 @@ class Phase8ApiTests(unittest.TestCase):
 
     def project(self, voice=True, title="River"):
         pid = self.client.post("/api/projects", json={**PROJECT, "title": title}).json()["id"]
-        self.assertEqual(self.client.post(f"/api/projects/{pid}/analyze-story").status_code, 200)
+        self.assertEqual(analyze(self.client, pid)["status"], "succeeded")
         self.assertEqual(self.client.post(f"/api/projects/{pid}/approve-storyboard").status_code, 200)
         if voice:
             self.assertEqual(self.client.post(f"/api/projects/{pid}/voice/generate", json={}).status_code, 200)

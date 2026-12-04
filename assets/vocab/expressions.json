@@ -1,0 +1,242 @@
+{
+  "kind": "expressions",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "neutral",
+      "label_en": "neutral",
+      "synonyms_en": [
+        "neutral",
+        "calm face"
+      ],
+      "synonyms_bn": [
+        "স্বাভাবিক"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "happy",
+      "label_en": "happy",
+      "synonyms_en": [
+        "happy",
+        "joyful",
+        "glad"
+      ],
+      "synonyms_bn": [
+        "খুশি",
+        "আনন্দিত",
+        "আনন্দ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sad",
+      "label_en": "sad",
+      "synonyms_en": [
+        "sad",
+        "sorrowful",
+        "unhappy"
+      ],
+      "synonyms_bn": [
+        "দুঃখী",
+        "বিষণ্ণ",
+        "মন খারাপ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "angry",
+      "label_en": "angry",
+      "synonyms_en": [
+        "angry",
+        "furious",
+        "annoyed"
+      ],
+      "synonyms_bn": [
+        "রাগী",
+        "রাগান্বিত",
+        "ক্ষুব্ধ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "fearful",
+      "label_en": "fearful",
+      "synonyms_en": [
+        "afraid",
+        "scared",
+        "fearful"
+      ],
+      "synonyms_bn": [
+        "ভীত",
+        "ভয় পেয়ে",
+        "আতঙ্কিত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "surprised",
+      "label_en": "surprised",
+      "synonyms_en": [
+        "surprised",
+        "astonished",
+        "shocked"
+      ],
+      "synonyms_bn": [
+        "অবাক",
+        "বিস্মিত",
+        "চমকে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tense",
+      "label_en": "tense",
+      "synonyms_en": [
+        "tense",
+        "nervous",
+        "anxious"
+      ],
+      "synonyms_bn": [
+        "উদ্বিগ্ন",
+        "টানটান",
+        "অস্থির"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "calm",
+      "label_en": "calm",
+      "synonyms_en": [
+        "calm",
+        "peaceful",
+        "relaxed"
+      ],
+      "synonyms_bn": [
+        "শান্ত",
+        "নিশ্চিন্ত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hopeful",
+      "label_en": "hopeful",
+      "synonyms_en": [
+        "hopeful",
+        "optimistic"
+      ],
+      "synonyms_bn": [
+        "আশাবাদী",
+        "আশায়",
+        "আশান্বিত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "determined",
+      "label_en": "determined",
+      "synonyms_en": [
+        "determined",
+        "resolute",
+        "firm"
+      ],
+      "synonyms_bn": [
+        "দৃঢ়",
+        "দৃঢ়প্রতিজ্ঞ",
+        "সংকল্পবদ্ধ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "pensive",
+      "label_en": "pensive",
+      "synonyms_en": [
+        "pensive",
+        "thoughtful",
+        "deep in thought",
+        "reflective"
+      ],
+      "synonyms_bn": [
+        "চিন্তামগ্ন",
+        "ভাবুক",
+        "চিন্তিত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tired",
+      "label_en": "tired",
+      "synonyms_en": [
+        "tired",
+        "exhausted",
+        "weary",
+        "sleepless"
+      ],
+      "synonyms_bn": [
+        "ক্লান্ত",
+        "অবসন্ন",
+        "ঘুমহীন"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "worried",
+      "label_en": "worried",
+      "synonyms_en": [
+        "worried",
+        "concerned",
+        "troubled"
+      ],
+      "synonyms_bn": [
+        "চিন্তিত",
+        "দুশ্চিন্তাগ্রস্ত",
+        "উৎকণ্ঠিত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "proud",
+      "label_en": "proud",
+      "synonyms_en": [
+        "proud",
+        "confident"
+      ],
+      "synonyms_bn": [
+        "গর্বিত",
+        "আত্মবিশ্বাসী"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "smile",
+      "label_en": "smiling",
+      "synonyms_en": [
+        "smiling",
+        "gentle smile",
+        "smile"
+      ],
+      "synonyms_bn": [
+        "মৃদু হাসি",
+        "হাসিমুখ",
+        "হাসি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

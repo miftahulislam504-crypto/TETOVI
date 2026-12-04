@@ -1,6 +1,6 @@
 """Story analysis: LLM call, JSON extraction, schema validation, bounded retry."""
 from dataclasses import dataclass
-from typing import Optional
+from typing import Callable, Optional
 
 from pydantic import ValidationError
 
@@ -8,7 +8,7 @@ from app.llm.base import LLMClient
 from app.schemas.story import Language, Story
 from app.story_engine.character_builder import bible_problems
 from app.story_engine.json_extract import JSONExtractError, extract_json
-from app.story_engine.llm_schema import require_all_properties
+from app.story_engine.llm_schema import require_all_properties, without_properties
 from app.story_engine.prompts import build_messages
 from app.story_engine.scene_builder import scene_problems
 
@@ -20,6 +20,14 @@ class StoryAnalysisError(Exception):
         super().__init__(message)
         self.attempts = attempts
         self.last_error = last_error
+
+
+class AnalysisCancelled(Exception):
+    """The person stopped the analysis."""
+
+    def __init__(self, attempts: int = 0):
+        super().__init__("The analysis was stopped.")
+        self.attempts = attempts
 
 
 @dataclass(frozen=True)
@@ -55,18 +63,31 @@ class StoryAnalyzer:
         self._max_attempts = max(1, max_retries + 1)
         self.attempts = 0
 
-    def analyze(self, story_text: str, language: Language) -> AnalysisResult:
-        schema = require_all_properties(Story.model_json_schema())
+    def analyze(self, story_text: str, language: Language, *,
+                on_stage: Optional[Callable[[str, int, int], None]] = None,
+                should_cancel: Optional[Callable[[], bool]] = None) -> AnalysisResult:
+        """`on_stage(stage, attempt, attempts)` hears "asking" before each model call and "checking"
+        after it. `should_cancel()` is asked between steps; True raises AnalysisCancelled."""
+        # `direction` is written by the story engine v2, not asked of a one-call model.
+        schema = without_properties(require_all_properties(Story.model_json_schema()), "direction")
         previous: Optional[str] = None
         last_error = ""
         best: Optional[tuple] = None  # latest schema-valid story and its problems
         self.attempts = 0
 
+        def stage(name: str, attempt: int) -> None:
+            if should_cancel is not None and should_cancel():
+                raise AnalysisCancelled(self.attempts)
+            if on_stage is not None:
+                on_stage(name, attempt, self._max_attempts)
+
         for attempt in range(1, self._max_attempts + 1):
             self.attempts = attempt
             messages = build_messages(story_text, language, previous_output=previous,
                                       error=last_error or None)
+            stage("asking", attempt)
             raw = self._llm.chat_json(messages, schema)
+            stage("checking", attempt)
             try:
                 story = Story.model_validate(extract_json(raw))
             except JSONExtractError as exc:

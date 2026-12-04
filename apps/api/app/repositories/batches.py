@@ -65,6 +65,19 @@ def set_item(conn, batch_id: str, position: int, **fields) -> None:
     conn.commit()
 
 
+def start_item(conn, batch_id: str, position: int, started_at: str) -> bool:
+    """Move an item from 'queued' to 'running'. False when it is no longer queued.
+
+    Stop can cancel a queued item between the driver reading it and starting it; a plain
+    update would then turn the cancelled item back into a running one.
+    """
+    cursor = conn.execute(
+        "UPDATE render_batch_items SET status = 'running', started_at = ? "
+        "WHERE batch_id = ? AND position = ? AND status = 'queued'", (started_at, batch_id, position))
+    conn.commit()
+    return cursor.rowcount > 0
+
+
 def request_cancel(conn, batch_id: str) -> None:
     conn.execute("UPDATE render_batches SET cancel_requested = 1 WHERE id = ?", (batch_id,))
     conn.commit()
@@ -81,12 +94,6 @@ def cancel_queued_items(conn, batch_id: str, reason: str) -> int:
         "WHERE batch_id = ? AND status = 'queued'", (reason, _now(), batch_id))
     conn.commit()
     return cursor.rowcount
-
-
-def count_active_items(conn) -> int:
-    """Batch items that are waiting or being rendered."""
-    row = conn.execute("SELECT COUNT(*) AS n FROM render_batch_items WHERE status IN ('queued', 'running')").fetchone()
-    return int(row["n"])
 
 
 def interrupt_unstarted(conn) -> int:

@@ -17,6 +17,8 @@ import {
 
 interface Props {
   scene: Scene;
+  /** The places the story engine knows (from /api/vocabulary). With them, a scene made by engine v2 can be given a place. */
+  places?: { id: string; label: string }[];
   characters: Character[];
   onSave: (scene: Scene) => Promise<void>;
   onCancel: () => void;
@@ -34,7 +36,7 @@ function Options({ values }: { values: readonly string[] }) {
   );
 }
 
-export function SceneEditor({ scene, characters, onSave, onCancel }: Props) {
+export function SceneEditor({ scene, places, characters, onSave, onCancel }: Props) {
   const [draft, setDraft] = useState<Scene>(scene);
   const [duration, setDuration] = useState(String(scene.estimated_duration_seconds));
   const [saving, setSaving] = useState(false);
@@ -43,6 +45,25 @@ export function SceneEditor({ scene, characters, onSave, onCancel }: Props) {
 
   function set<K extends keyof Scene>(key: K, value: Scene[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  // Choosing the place the picture will show. The English location text follows it, and the choice is the person's.
+  function setPlace(id: string) {
+    const label = places?.find((p) => p.id === id)?.label ?? draft.location;
+    setDraft((current) =>
+      current.direction
+        ? {
+            ...current,
+            location: id === "unknown" ? current.location : label,
+            direction: {
+              ...current.direction,
+              location: id,
+              sources: { ...current.direction.sources, location: "hint" },
+              flags: current.direction.flags.filter((f) => !f.startsWith("review:place_unknown")),
+            },
+          }
+        : current,
+    );
   }
 
   // A speaker is always visible in the scene, so keep characters_present in step.
@@ -106,6 +127,19 @@ export function SceneEditor({ scene, characters, onSave, onCancel }: Props) {
       <Field label="Title" htmlFor={field("title")}>
         <Input id={field("title")} value={draft.title} onChange={(e) => set("title", e.target.value)} />
       </Field>
+
+      {draft.direction && places ? (
+        <Field label="Place for the picture" htmlFor={field("place")}>
+          <Select id={field("place")} value={draft.direction.location} onChange={(e) => setPlace(e.target.value)}>
+            {draft.direction.location === "unknown" ? <option value="unknown">Not chosen yet</option> : null}
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>
+                {humanize(place.label)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
 
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label="Location" htmlFor={field("location")}>

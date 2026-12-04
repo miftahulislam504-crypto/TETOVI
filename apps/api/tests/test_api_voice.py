@@ -13,6 +13,7 @@ except ImportError:  # fastapi, pydantic or httpx is not installed in this envir
     TestClient = None
 
 from app.voice_engine.audio import AudioProcessor
+from api_helpers import analyze
 from fakes import FakeLLM, valid_story_json
 
 PROJECT = {"title": "River", "story_text": "A boy crosses a river.", "language": "en", "voice_id": "placeholder-en"}
@@ -40,7 +41,7 @@ class VoiceApiTests(unittest.TestCase):
 
     def approved_project(self, **overrides):
         project = self.client.post("/api/projects", json={**PROJECT, **overrides}).json()
-        self.assertEqual(self.client.post(f"/api/projects/{project['id']}/analyze-story").status_code, 200)
+        self.assertEqual(analyze(self.client, project['id'])["status"], "succeeded")
         self.assertEqual(self.client.post(f"/api/projects/{project['id']}/approve-storyboard").status_code, 200)
         return project["id"]
 
@@ -59,7 +60,7 @@ class VoiceApiTests(unittest.TestCase):
 
     def test_generate_requires_approval_and_a_matching_voice(self):
         project = self.client.post("/api/projects", json=PROJECT).json()
-        self.client.post(f"/api/projects/{project['id']}/analyze-story")
+        analyze(self.client, project['id'])
         response = self.client.post(f"/api/projects/{project['id']}/voice/generate", json={})
         self.assertEqual((response.status_code, "Approve" in response.json()["detail"]), (409, True))
         pid = self.approved_project(voice_id="placeholder-bn")

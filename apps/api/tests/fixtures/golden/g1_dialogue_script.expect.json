@@ -1,0 +1,5 @@
+{
+  "dialogue_speakers": ["রাফি", "স্যার", "রাফি", "স্যার", "রাফি", "স্যার", "গ্রন্থাগারিক", "রাফি", "স্যার", "রাফি", "স্যার"],
+  "min_scenes": 6,
+  "places": {"1": "library", "2": "library", "3": "library", "9": "university_campus", "10": "university_campus"}
+}

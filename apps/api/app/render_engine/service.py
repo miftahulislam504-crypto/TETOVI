@@ -341,8 +341,9 @@ class RenderService:
     def cancel(self, job_id: str) -> dict:
         job = self.get_job(job_id)
         repo.request_cancel(self.conn, job_id)
-        if job["status"] == "queued":
-            repo.finish(self.conn, job_id, "cancelled", error="Stopped before it started.")
+        # Only a job that is still queued is cancelled here; one that has started stops itself
+        # at its next check, and it is not reported cancelled until its files are cleaned up.
+        repo.cancel_queued(self.conn, job_id, "Stopped before it started.")
         return self.get_job(job_id)
 
     def job_out(self, job: dict) -> dict:
@@ -382,7 +383,8 @@ class RenderService:
         if job["status"] != "queued":
             return job
         reporter = JobReporter(self.conn, job_id, cancel_event)
-        repo.mark_running(self.conn, job_id)
+        if not repo.mark_running(self.conn, job_id):
+            return self.get_job(job_id)  # stopped between the check above and now
         project = projects_repo.get_project(self.conn, job["project_id"])
         package_dir = self.config.render_dir / job["project_id"] / job_id / "package"
         out_dir = self.config.exports_dir / job["project_id"] / job_id
@@ -409,8 +411,10 @@ class RenderService:
             self._prune(project["id"])
         except RenderCancelled:
             reporter.log("Stopped.")
-            repo.finish(self.conn, job_id, "cancelled", error="The render was stopped.")
+            # Clean up first: "cancelled" is what a batch or the UI waits for, and nothing may still be writing then.
             shutil.rmtree(out_dir, ignore_errors=True)
+            shutil.rmtree(package_dir.parent, ignore_errors=True)
+            repo.finish(self.conn, job_id, "cancelled", error="The render was stopped.")
             self._prune(job["project_id"])
         except (RenderError, TimelineError) as exc:
             reporter.log(f"Failed: {exc}")

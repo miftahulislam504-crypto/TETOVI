@@ -5,7 +5,7 @@ that later phases (voice, visuals, timeline, render package) consume. Any LLM
 output must pass through `Story.model_validate` before it is stored or used.
 """
 from enum import Enum
-from typing import Annotated, List
+from typing import Annotated, Dict, List, Optional
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -94,6 +94,32 @@ class DialogueLine(StoryModel):
     emotion: EmotionField = Emotion.NEUTRAL
 
 
+class DirectedCharacter(StoryModel):
+    """How one visible character is shown in a scene: ids from the closed vocabulary (`assets/vocab/`)."""
+    id: CharacterId
+    pose: str = Field(default="unknown", max_length=40)
+    expression: str = Field(default="unknown", max_length=40)
+
+
+class SceneDirection(StoryModel):
+    """The director's tags for a scene (update plan v2, 10.4). Every id comes from `assets/vocab/*.json`;
+    `unknown` means the story does not say or the model could not place it, never a quiet default.
+    Phase 11 turns these into pictures. The fields that have their own place on `Scene` (time of day,
+    emotion, camera) are not repeated here."""
+    location: str = Field(default="unknown", max_length=40)
+    weather: str = Field(default="clear", max_length=40)
+    props: List[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=8)
+    characters: List[DirectedCharacter] = Field(default_factory=list, max_length=12)
+    shot: str = Field(default="medium", max_length=20)          # wide | medium | close_up
+    metaphor: Optional[str] = Field(default=None, max_length=40)
+    sfx: List[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=6)
+    music_mood: str = Field(default="none", max_length=40)
+    note: str = Field(default="", max_length=120)               # English: what is missing when something is `unknown`
+    flags: List[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=12)
+    # Where each tag came from: "hint" (the writer said it), "model", "inherited" (kept from the scene before), "default".
+    sources: Dict[str, str] = Field(default_factory=dict)
+
+
 class Scene(StoryModel):
     id: SceneId
     title: str = Field(min_length=1, max_length=120)
@@ -108,6 +134,8 @@ class Scene(StoryModel):
     camera: CameraField = CameraMove.STATIC
     estimated_duration_seconds: float = Field(gt=0, le=120)
     transition: TransitionField = Transition.CUT
+    # Set by the story engine v2. A storyboard made by the old engine, or edited by hand, may have none.
+    direction: Optional[SceneDirection] = None
 
     @model_validator(mode="after")
     def _requires_spoken_content(self):

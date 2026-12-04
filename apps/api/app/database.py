@@ -25,7 +25,13 @@ CREATE TABLE IF NOT EXISTS generation_jobs (
     attempts INTEGER NOT NULL DEFAULT 0,
     error TEXT,
     created_at TEXT NOT NULL,
-    finished_at TEXT
+    finished_at TEXT,
+    -- Phase 9: a job runs in the background and the page reads how far it got.
+    stage TEXT NOT NULL DEFAULT '',
+    progress REAL NOT NULL DEFAULT 0,
+    message TEXT NOT NULL DEFAULT '',
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    warnings_json TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_generation_jobs_project
@@ -183,6 +189,27 @@ def connect(path) -> sqlite3.Connection:
     return conn
 
 
+# Columns added to a table after its first release. `CREATE TABLE IF NOT EXISTS` leaves an existing
+# table alone, so a database made by an older version gets them from here.
+ADDED_COLUMNS = {
+    "generation_jobs": (
+        ("stage", "TEXT NOT NULL DEFAULT ''"),
+        ("progress", "REAL NOT NULL DEFAULT 0"),
+        ("message", "TEXT NOT NULL DEFAULT ''"),
+        ("cancel_requested", "INTEGER NOT NULL DEFAULT 0"),
+        ("warnings_json", "TEXT"),
+    ),
+}
+
+
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    for table, columns in ADDED_COLUMNS.items():
+        present = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, definition in columns:
+            if name not in present:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+
+
 def init_db(path) -> None:
     db_path = Path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -190,6 +217,7 @@ def init_db(path) -> None:
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        _add_missing_columns(conn)
         conn.commit()
     finally:
         conn.close()

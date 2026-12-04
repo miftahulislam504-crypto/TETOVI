@@ -1,0 +1,65 @@
+{
+  "kind": "weather",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "clear",
+      "label_en": "clear",
+      "synonyms_en": [
+        "clear",
+        "sunny",
+        "fine weather"
+      ],
+      "synonyms_bn": [
+        "পরিষ্কার আকাশ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "cloudy",
+      "label_en": "cloudy",
+      "synonyms_en": [
+        "cloudy",
+        "overcast"
+      ],
+      "synonyms_bn": [
+        "মেঘলা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "rain",
+      "label_en": "rain",
+      "synonyms_en": [
+        "rain",
+        "raining",
+        "storm"
+      ],
+      "synonyms_bn": [
+        "বৃষ্টি",
+        "বর্ষা",
+        "ঝড়"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "fog",
+      "label_en": "fog",
+      "synonyms_en": [
+        "fog",
+        "mist",
+        "haze"
+      ],
+      "synonyms_bn": [
+        "কুয়াশা",
+        "ধোঁয়াশা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

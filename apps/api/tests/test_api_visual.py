@@ -12,6 +12,7 @@ except ImportError:  # fastapi, pydantic or httpx is not installed in this envir
     TestClient = None
 
 from app.visual_engine.raster import FrameRasterizer
+from api_helpers import analyze
 from fakes import FakeLLM, valid_story_json
 from test_visual_svg import PNG_1PX
 
@@ -36,7 +37,7 @@ class VisualApiTests(unittest.TestCase):
 
     def project_with_storyboard(self):
         project = self.client.post("/api/projects", json=PROJECT).json()
-        self.assertEqual(self.client.post(f"/api/projects/{project['id']}/analyze-story").status_code, 200)
+        self.assertEqual(analyze(self.client, project['id'])["status"], "succeeded")
         return project["id"]
 
     def test_state_needs_a_project_with_a_storyboard(self):

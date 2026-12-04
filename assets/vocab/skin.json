@@ -1,0 +1,63 @@
+{
+  "kind": "skin",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "fair",
+      "label_en": "fair skin",
+      "synonyms_en": [
+        "fair skin",
+        "pale skin",
+        "light skin"
+      ],
+      "synonyms_bn": [
+        "ফর্সা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tan",
+      "label_en": "tan skin",
+      "synonyms_en": [
+        "tan skin",
+        "wheatish skin",
+        "olive skin"
+      ],
+      "synonyms_bn": [
+        "শ্যামলা",
+        "গমরঙা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "brown",
+      "label_en": "brown skin",
+      "synonyms_en": [
+        "brown skin",
+        "medium brown skin"
+      ],
+      "synonyms_bn": [
+        "বাদামি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "dark",
+      "label_en": "dark skin",
+      "synonyms_en": [
+        "dark skin",
+        "dark complexion"
+      ],
+      "synonyms_bn": [
+        "কালো",
+        "শ্যামবর্ণ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

@@ -432,3 +432,245 @@ Mutation যাচাই (ইচ্ছে করে কোড ভেঙে দ�
 - Batch: সব video একসঙ্গে zip নামানো নেই; একই project দুই quality-তে এক batch-এ দেওয়া যায় না; একসঙ্গে একাধিক render নেই।
 - Template: cast ও গল্পের শুরুর text রাখা যায় না; UI-তে নাম বদলানো নেই (API-তে আছে); template অন্য মেশিনে আনা-নেওয়া নেই।
 - UI browser-এ দেখা হয়নি; HTTP-স্তরের test (`test_api_phase8`) চালানো হয়নি। GitHub-এ আসল run এখনো বাকি (Phase 6-এর সীমা)।
+
+
+---
+
+## Phase 9 — Stabilize (২০২৬-১১-৩০)
+
+আপডেট প্ল্যান v2.3-এর Phase 9 (9.1 থেকে 9.9)। পরিকল্পনা এখন `docs/update-plan-v2.md`-এ। নিয়ম মানা হয়েছে: বিদ্যমান কাঠামোয় কাজ, কাজ-করা module নতুন করে লেখা নয়, শুধু Phase 9-এর কাজ (বিদ্যমান test শুধু তখনই বদলেছে যখন API-র চুক্তি বদলেছে)।
+
+### সারাংশ: কী চালানো হয়েছে, কী হয়নি
+
+| ধাপ | অবস্থা | প্রমাণ |
+| --- | --- | --- |
+| 9.1 Async analyze job (504 শেষ) | **সম্পন্ন ও যাচাইকৃত** | আসল uvicorn-এ `POST analyze-story` 3.8 ms-এ `202`; ধীর (stream করা) নকল Ollama দিয়ে অগ্রগতি, Stop (0.75 s-এ থামে), reload করে চলমান job ফিরে পাওয়া: সবই ফোনের মাপের আসল browser-এ দেখা |
+| 9.2 পুনরুৎপাদনযোগ্য পরিবেশ, System check | **কোড সম্পন্ন; আসল Codespace-এ চালানো বাকি** | `scripts/setup.sh` পরিষ্কার copy-তে Codespace-নকল করে চলেছে (দুবার, idempotent); `doctor`, `GET /api/system-check`, UI বার test ও browser-এ দেখা। `.devcontainer` JSON বৈধ, কিন্তু আসল Codespace-এ কখনো খোলা হয়নি |
+| 9.3 বাংলা ফন্ট | **সম্পন্ন ও যাচাইকৃত** | Hind Siliguri (OFL) repo-তে; যুক্তাক্ষর সহ ছবিতে আঁকা (libass ও Chrome দুটোতেই চোখে দেখা); test + checksum-সহ license register |
+| 9.4 Input cleaner | **সম্পন্ন** | `story_engine/clean.py`, 19 test; শিরোনাম আলাদা, `*`/`**`/`###` সরে, শব্দ ও `—` সংলাপ অক্ষত |
+| 9.5 Approve gate | **কাঠামো সম্পন্ন; Phase 10-এর validator এখনো নেই** | `storyboard-check`, শর্তসহ approve (`409` ও কারণ), UI-তে "Approve anyway" নিশ্চিতকরণসহ; শুধু বিদ্যমান `bible_problems`/`scene_problems` যুক্ত। পুনরাবৃত্তি/ভাঙা শব্দ/coverage ধরবে Phase 10.6 |
+| 9.6 CI | **ফাইল সম্পন্ন; GitHub-এ চালানো বাকি** | `ci.yml` (api, web, video job); skip হলে লাল; এখানে একই কমান্ড হাতে চালিয়ে পাস |
+| 9.7 Config ও model সতর্কতা | **সম্পন্ন** | `.env.example` নোট; `model_hint` (নামের আকার থেকে অনুমান); UI সূচক ও System check |
+| 9.8 Remotion spike | **চালানো ও মাপা হয়েছে (এই sandbox-এ); GitHub runner-এ বাকি** | নিচে |
+| 9.9 Local TTS bake-off | **প্রস্তুতি সম্পন্ন; মাপা হয়নি** | নিচে: কোনো আসল voice নামানো যায়নি |
+
+### Tests
+
+| | আগে (Phase 8) | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 811-এর মধ্যে 810 pass, **1 fail**; ~110 test আগে কখনো চলেনি (fastapi ছিল না) | **916 pass, 0 fail, 0 skip** (222 s, 1 core) |
+| Web `tsc --noEmit` | কখনো আসল React/Next type দিয়ে চলেনি | পাস |
+| Web `next build` | কখনো চলেনি | পাস (এই sandbox-এ Google Fonts মক করে, কারণ এখানে fonts.googleapis.com বন্ধ; আসল পরিবেশে মক লাগে না) |
+| Remotion `tsc` | নতুন | পাস |
+
+Phase 9-এ test সংখ্যা নেট +105 (811 থেকে 916); ছয়টি নতুন test ফাইল। যে test-গুলো বদলেছে তার কারণ একটাই: analyze এখন `202` + job ফেরত দেয়, তাই পুরোনো test-গুলো `tests/api_helpers.py`-এর `analyze()` দিয়ে job শেষ হওয়া পর্যন্ত অপেক্ষা করে।
+
+**Mutation যাচাই:** ইচ্ছে করে কোড ভেঙে দেখেছি test ধরে কি না। দুটির একটি (শেষ মুহূর্তের Stop) প্রথমে **ধরা পড়েনি**: কোনো test সেই পথে পৌঁছাত না। সেটির জন্য নির্দিষ্ট test যোগ করে আবার ভেঙে দেখেছি: এবার ধরা পড়ে।
+
+### প্রথম আসল চালনায় ধরা পড়া ভুল (প্ল্যানে আশা করা হয়েছিল)
+
+1. **Render/batch Stop-এ দুটি race (আগে ~তিনবারে একবার fail):**
+   - `RenderService.cancel()` job-কে "queued" পড়ে, ঠিক তখন worker সেটিকে "running" করে ফেলে, তারপর cancel শর্তহীনভাবে "cancelled" লিখে দিত। ফলে job বাতিল দেখাত অথচ render চলতে থাকত। এখন SQL-এ `WHERE status='queued'` (`cancel_queued`), আর worker `mark_running` ব্যর্থ হলে render শুরুই করে না। cancel-এর পর ফাইল **আগে** মুছে তারপর "cancelled" লেখা হয়।
+   - Batch driver Stop-এর ঠিক আগে item-কে পড়ে ফেললে বাতিল-হওয়া item আবার "running" হয়ে যেত। এখন `start_item` শুধু `queued` থেকে `running` করে।
+   - ফল: ব্যর্থ test এখন 25 বারের 25 বার পাস; প্রতিটির জন্য নির্দিষ্ট regression test আছে।
+2. **অগ্রগতি-বার ১৪%-এ আটকে যেত:** তিন attempt-এর বার সমান ভাগ করা ছিল, তাই প্রথম attempt-এ সফল হলে বার প্রায় শুরুতেই থেকে হঠাৎ 100%। এখন প্রথম attempt বারের 70% পায়।
+3. **দুবার একই সমস্যা:** পুরোনো "model left these problems unfixed" বাক্স আর নতুন gate-বাক্স একই সমস্যা দুবার দেখাত; gate থাকলে পুরোনোটা লুকানো।
+4. আমার নিজের test-script-এ দুটি ভুল (beep-এর মাত্রা ধরে নেওয়া; button render হওয়ার আগে চাপা): প্রোডাক্টের ত্রুটি নয়, কিন্তু spike-এর measure-স্ক্রিপ্ট এখন আপেক্ষিক শনাক্তকরণ ব্যবহার করে।
+
+### 9.1: যা বদলেছে (আচরণ)
+
+- `POST /projects/{id}/analyze-story` → `202 {job_id, job}`। চলমান job থাকলে দ্বিতীয় ট্যাপে সেই job-ই ফেরে (দ্বিতীয় job হয় না)।
+- `GET /generation-jobs/{id}`: `status` (queued/running/succeeded/failed/cancelled), `stage` (reading, cleaning, asking_model, checking, saving), `progress`, `message`, `error`, `warnings`।
+- `POST /generation-jobs/{id}/cancel`; `GET /projects/{id}/generation-jobs` (reload করলে চলমান job ফিরে পাওয়া)।
+- Ollama call এখন `stream: true`: **`OLLAMA_TIMEOUT_SECONDS` মানে এখন "Ollama সর্বোচ্চ কতক্ষণ চুপ থাকতে পারে"** (model লোড বা দুই টুকরোর মাঝে); পুরো উত্তরের সীমা নতুন `OLLAMA_TOTAL_TIMEOUT_SECONDS` (ডিফল্ট 900)। চুপ থাকলে এখন "Ollama সাড়া দিচ্ছে না/model লোড হচ্ছে" ধরনের আলাদা বার্তা (আগে সবই "Cannot reach")। Stop চাপলে stream-এর মাঝেই call বন্ধ হয়।
+- প্রতিটি ব্যর্থতার বার্তায় কারণ ও করণীয় (যেমন `ollama pull <model>`, `ollama serve`, System check খোলা); কখনো শুধু "status 504" নয়: gateway-ত্রুটির (502/503/504) বার্তাও এখন কারণ ও করণীয় বলে।
+- Database: `generation_jobs`-এ পাঁচটি নতুন column (`stage`, `progress`, `message`, `cancel_requested`, `warnings_json`)। **পুরোনো database নিজে migrate হয়** (`init_db` ঘাটতি column যোগ করে; test আছে)। API restart হলে চলমান job "failed: API restarted" হয়।
+- কাজ চলার সময় গল্প edit হলে পুরোনো গল্পের storyboard নতুন লেখায় বসানো হয় না (job ব্যর্থ, কারণসহ)।
+- গল্পের শুরুর `###` শিরোনাম এখন storyboard-এর title হয় (মডেলের অনুমান নয়) এবং narration-এ ঢোকে না।
+- **অনুবাদের নোট:** UI-র ভাষা এখনো ইংরেজি, তাই ত্রুটির বার্তাও ইংরেজিতে (প্ল্যানের বাংলা বার্তাগুলো কী বোঝাতে হবে তার বিবরণ ধরেছি)।
+
+### 9.2 ও System check
+
+- `GET /api/system-check` (আর `scripts/doctor.py`, একই কোড `app/system_check.py`): Python package, FFmpeg ও তার প্রয়োজনীয় encoder/decoder/filter (libx264, aac, librsvg, ass, xfade, sidechaincompress, loudnorm...), বাংলা ফন্ট coverage, Ollama ও model, voice, storage লেখা যায় কি না ও disk, GitHub (ঐচ্ছিক), `.env`। প্রতিটির `ok`/`warn`/`fail`, কী পাওয়া গেছে ও করণীয়। কোনো check নিজে ভাঙলে সেটি `fail` হিসেবে আসে, বাকিগুলো চলে।
+- `doctor` Python package install হওয়ার **আগেও** চলে (এবং বলে যে package নেই)।
+- UI: পাতার ওপরে System check বার: সব ঠিক থাকলে এক লাইন, সমস্যা থাকলে নিজে খুলে কারণ ও "What to do"।
+- **যা যাচাই করিনি:** আসল GitHub Codespace-এ `devcontainer.json` ও apt-ভিত্তিক FFmpeg install (এখানে FFmpeg আগে থেকেই ছিল); `INSTALL_OLLAMA=1` (ollama.com এখানে বন্ধ)। setup.sh-এর বাকি সব (pip, `npm ci`, `.env` ও Codespace-URL বসানো, দ্বিতীয়বার চালানো) পরিষ্কার copy-তে চলেছে।
+
+### 9.5 Approve gate: সীমা
+
+Gate এখন শুধু যা আগে থেকে ছিল তাই ধরে (`bible_problems`, `scene_problems`: চরিত্রের চেহারা অসম্পূর্ণ, সংলাপের বক্তা `characters_present`-এ নেই)। **স্ক্রিনশটের সমস্যা (একই বাক্য বার বার, ভাঙা শব্দ, গল্প বদলে যাওয়া) এখনো gate ধরে না**: সেগুলো Phase 10.6-এর validator। সেগুলো `story_engine/gate.py`-এর `VALIDATORS` তালিকায় যোগ করলেই gate-এ আসবে, UI বদলাতে হবে না। Phase 11 একইভাবে `unresolved` ছবি যোগ করবে।
+
+### 9.8 Remotion spike: ফল
+
+**পরীক্ষা:** `apps/video/` (4.0.547): 1080x1920, 30 fps, দুটি দৃশ্য (দিন/রাত, SVG), একটি SVG চরিত্র (হেঁটে ঢোকে, দোলে, পলক, হাত, কথার সময় ঠোঁট), বাংলা caption (Hind Siliguri), narration + ducked music, fade/slide transition। সিঙ্ক মাপতে 2.000 s-এ ছবি সাদা ঝলকায় ও narration-এ beep।
+
+**কোথায় চলেছে:** এই sandbox-এ: **1 CPU core, ~8 GB RAM**, Chromium 158 (npm-এর `@sparticuz/chromium` প্যাকেজ থেকে; Remotion-এর নিজস্ব Chrome Headless Shell নয়)। **GitHub runner-এ চালানো হয়নি।**
+
+| মাপ | ফল |
+| --- | --- |
+| ফরম্যাট | 1080x1920, 30 fps, H.264 + AAC |
+| ১০.৫ s ভিডিও | 44 s (4.14 s প্রতি ভিডিও-সেকেন্ডে) |
+| **৬০.৫ s ভিডিও** | **227 s (3.8 মিনিট), 3.76 s প্রতি ভিডিও-সেকেন্ডে**, ফাইল 16 MB |
+| সর্বোচ্চ memory | **~1.7 GB** (Chrome-এর সব process মিলিয়ে) |
+| শব্দ-ছবি সিঙ্ক | beep ও ঝলকের ফারাক **0.1 ms** (এক frame = 33 ms) |
+| বাংলা আঁকা | চোখে দেখা: `স্ত ক্ষ দ্ব ন্ত`, ি/ী/ো-কার, `ছাত্রছাত্রীরা`, বাংলা সংখ্যা `২টা`, ইংরেজি মিশিয়ে: সব ঠিক গঠিত (`docs/images/remotion-spike-*.png`) |
+| Transition | fade চোখে দেখা (দিন → রাত); slide কোড আছে, ছবি দেখিনি |
+
+**প্ল্যানের পাস-শর্তের সঙ্গে:** বাংলা ঠিক আঁকা: পাস; audio-frame সিঙ্ক: পাস; ১ মিনিটের ভিডিও ~30 মিনিটের মধ্যে, memory-তে ব্যর্থ না হয়ে: পাস (3.8 মিনিট, 1.7 GB)।
+
+**এই ফল যা প্রমাণ করে না (গুরুত্বপূর্ণ):**
+- দৃশ্য এখানে খুব সরল (দুটি ব্যাকগ্রাউন্ড, একটি চরিত্র)। আসল Golden Story-তে ১৪+ দৃশ্য, বেশি prop, ভিড়, একাধিক চরিত্র; Phase 13-এ আবার মাপতে হবে। সরল দৃশ্যের গতি আসল গতির সীমা নয়।
+- GitHub runner-এর CPU ও memory আলাদা: workflow (`remotion-spike.yml`, হাতে চালানো) সেখানে একই মাপ নেবে। **সিদ্ধান্ত নেওয়ার আগে ওটি একবার চালান।**
+- Music ducking-এর কোড আছে (narration-এর সময় 0.12, বাইরে 0.40, 0.3 s ramp); মাত্রা মাপিনি, শুনিওনি।
+- Audio-র আসল গুণ (কণ্ঠ, music) শোনা যায়নি; narration একটি test tone।
+
+**আমার সুপারিশ:** যা মাপা গেছে তাতে Remotion ব্যর্থ হওয়ার কোনো লক্ষণ নেই এবং আপনার "ভালো হলে Remotion" শর্ত পূরণের পথে। GitHub-এ spike চালিয়ে সংখ্যা মিললে Phase 11-এর asset React SVG component হিসেবে বানানো নিরাপদ। সিদ্ধান্ত আপনার।
+
+**License:** Remotion-এর Free License ব্যক্তি ও ≤3 জনের for-profit সংস্থার জন্য (আগে যাচাই করা); 5.0-এ আপগ্রেডের আগে আবার পড়তে হবে।
+
+### 9.9 Local TTS bake-off: প্রস্তুতি, ফল নেই
+
+- **কেন মাপা হয়নি:** এই sandbox-এ Hugging Face বন্ধ, তাই Piper-এর কোনো voice file নামানো যায়নি; `models/voices.json` আগের মতোই খালি। **কোনো আসল voice-এর গতি/memory/মান এখনো জানা নেই।**
+- যা প্রস্তুত: `tools/benchmark_tts.py --set golden` (ছয়টি লাইন: প্রশ্ন, সংলাপ, প্রশ্নের সারি, বাংলা সংখ্যা `২টা`, বাংলার ভেতরে ইংরেজি, লম্বা narration), রিপোর্টে এখন voice-এর disk size ও process-এর সর্বোচ্চ memory আছে (placeholder voice-এ test পাস)। `docs/voice-bakeoff.md` ধাপে ধাপে বলে কী চালাবেন।
+- লাইনগুলো পরিকল্পনা থেকে নেওয়া নমুনা, গল্পের হুবহু লেখা নয় (ফাইলে লেখা আছে)।
+- **Indic Parler-TTS ও IndicF5-এর adapter নেই** (Phase 12-এর কাজ): আগে Piper ও MMS-এর ফল দেখে ঠিক হবে সেগুলো দরকার কি না। MMS-এর license CC-BY-NC, শুধু অবাণিজ্যিক পরীক্ষায়।
+- Piper voice-এর Hugging Face ঠিকানা Piper-এর সাধারণ নিয়ম অনুযায়ী লেখা, **যাচাই করা যায়নি**: 404 এলে doc-এ দেওয়া ট্রি-লিংক দেখুন।
+
+### Golden scorecard
+
+**এই phase-এ চালানো যায়নি**, এবং সেটি সততার সঙ্গে লিখছি (নিয়ম 18): Golden Story-র scorecard (coverage, scene সংখ্যা, বক্তা, ছবি-মিল) Phase 10-এর story engine ও `tools.eval_story`-র ওপর নির্ভর করে; Phase 9 সেই অংশ বদলায়নি। G1-G5 fixture (প্ল্যানে Phase 9 থেকে শুরু বলা) তৈরি হয়নি: G1, G2 আমার লেখার কথা, G2-র তথ্য আপনার যাচাই করার; G3 হুবহু গল্পের লেখা ছাড়া শুধু সারাংশ থেকে বানাতে চাইনি (আপনার গল্পে আমার বানানো লাইন বসানো উচিত নয়)। Phase 10-এর শুরুতে এগুলো হবে।
+
+### সিদ্ধান্ত ও সতর্কতা
+
+- বাংলা ফন্ট হিসেবে **Hind Siliguri Regular** (OFL; Google Fonts repo থেকে, 2026-11-30)। license ও checksum `assets/LICENSES.md`-এ; test ফাইল বদলালে বা ফন্ট ফাইল লিস্ট ছাড়া যোগ হলে ফেল করে।
+- `.devcontainer`-এ Node `lts`, Python 3.12 (bookworm image)। README আগে Python 3.10+ বলত; **শুধু 3.12-এ test করেছি**।
+- Ollama ডিফল্ট ইনস্টলে নেই: `INSTALL_OLLAMA=1 bash scripts/setup.sh` (যাচাইহীন)। System check Ollama না পেলে এখন লাল দেখায়: Groq (Phase 10.8) এলে এই শর্ত "Ollama অথবা cloud provider" হবে।
+- অগ্রগতি-বারের আকার অনুমান: মডেল কত অক্ষর লিখবে তার একটি আন্দাজ (6,000) ধরে বার চলে। ছোট গল্পে বার শেষের আগে 100%-এ লাফাতে পারে। Phase 10-এ call-গুলো ছোট ছোট হয়ে গেলে এটি বদলাবে; আসল model-এর আসল মান দেখে ঠিক করা হবে।
+- `model_hint` নামের আকার থেকে অনুমান (7B-র নিচে "শুধু ছোট ইংরেজি ট্যাগ", 7B বা বেশি "চেষ্টা করার মতো, মাপা হয়নি")। এটি মাপা মান নয়; Phase 10 Golden Story দিয়ে মাপলে বদলাবে।
+- Browser যাচাই হয়েছে headless Chromium-এ, 390x844 ফোনের মাপে, `next dev` মোডে; আসল ফোনে নয়। 0টি console/page error। UI-র পুরো Playwright smoke (Phase 15) এখনো নেই।
+- `apps/web/package-lock.json` ও `apps/video/package-lock.json` নতুন (CI-র `npm ci`-র জন্য); `apps/video/node_modules` ইত্যাদি zip-এ নেই।
+
+### আপনার করণীয়
+
+1. নতুন Codespace খুলে `docs/codespaces.md` অনুসরণ করুন; System check সবুজ হলে ভালো, লাল হলে বার্তার "What to do"। **Port 8000 Public করুন** (নইলে পাতা "API offline" দেখাবে)।
+2. GitHub → Actions → **CI** ও **Remotion spike** চালান; spike-এর summary ও artifact (ভিডিও, still ছবি) পাঠান।
+3. Piper voice নামিয়ে `docs/voice-bakeoff.md` অনুযায়ী bake-off চালিয়ে voice শুনে নম্বর দিন।
+4. Groq account ও API key (Phase 10.8-এর জন্য) এখনো বাকি।
+
+### নতুন বা বদলানো ফাইল (মূল zip-এর তুলনায়)
+
+নতুন: `.devcontainer/`, `scripts/{setup.sh,doctor.py}`, `.github/workflows/{ci,remotion-spike}.yml`, `apps/api/app/{system_check.py, llm/suitability.py, routers/{jobs,system}.py, story_engine/{analysis_job,clean,gate}.py}`, `apps/web/src/{components/{job-progress,system-check}.tsx, types/system.ts}`, `apps/video/` (পুরো spike), `assets/{LICENSES.md, fonts/HindSiliguri-Regular.ttf, fonts/OFL-HindSiliguri.txt}`, `docs/{codespaces,voice-bakeoff,update-plan-v2}.md`, `docs/images/{ui-phase9-*,remotion-spike-*}.png`, নতুন test ফাইল ছয়টি ও একটি helper (`tests/api_helpers.py`)।
+বদলানো (ছোট, নির্দিষ্ট): `database.py`, `repositories/{projects,batches,renders}.py`, `routers/{projects,storyboard,health}.py`, `schemas/project.py`, `llm/{base,ollama}.py`, `story_engine/analyzer.py`, `render_engine/{service,batch}.py` (race-ঠিক), `config.py`, `deps.py`, `main.py`, `tools/benchmark_tts.py`, web-এর `api.ts`, `types/project.ts`, `layout.tsx`, `projects/[id]/page.tsx`, `llm-status.tsx`, `.env.example`, `README.md`, `.gitignore`।
+
+
+## Phase 10 — গল্প ঠিকভাবে ভাঙা: Story Engine v2 (২০২৬-১২-০৩)
+
+আপডেট প্ল্যান v2.3-এর Phase 10 (10.1 থেকে 10.8; 10.9 ইচ্ছে করে বাদ)। নিয়ম মানা হয়েছে: বিদ্যমান কাঠামোয় কাজ (পুরোনো one-call analyzer আছে, `STORY_ENGINE=legacy`), কাজ-করা module নতুন করে লেখা নয়, শুধু Phase 10-এর কাজ। নতুন কাজের বিবরণ ও গল্প লেখার নিয়ম: `docs/story-engine.md`।
+
+### সারাংশ: কী চালানো হয়েছে, কী হয়নি
+
+| ধাপ | অবস্থা | প্রমাণ |
+| --- | --- | --- |
+| 10.1 Segmenter (beat) | **সম্পন্ন ও যাচাইকৃত** | `story_engine/segmenter.py`; বাক্য ও সংলাপ beat, `source_range`, তালিকা এক cluster; 25 test |
+| 10.2 Dialogue parser | **সম্পন্ন ও যাচাইকৃত** | Script mode (`নাম: সংলাপ`), `[জায়গা: ...]` নির্দেশ, `—`/`“...”` সংলাপ, tag-বাক্য (`বন্ধু বলল,`), পালা করে কথা, নামহীন চরিত্র |
+| 10.3 Story Card | **সম্পন্ন (নকল মডেলে যাচাই)** | `story_card.py`; ইংরেজি ট্যাগ; বাংলা নাম গল্পে আছে কি না যাচাই; ভাঙা শব্দ/loop বাতিল |
+| 10.4 Scene Director | **সম্পন্ন (নকল মডেলে যাচাই)** | `director.py`; প্রতি call-এ ≤3 scene; বন্ধ তালিকা `enum` হিসেবে schema-তে; লেখকের নির্দেশ মডেলের ওপরে |
+| 10.5 Scene গোছানো ও সময় | **সম্পন্ন; (গ) Condense বাকি** | `planner.py`; ~6 s scene; আগাম দৈর্ঘ্য ও ন্যূনতম scene পাতায় দেখায়; (ক) স্বাভাবিক দৈর্ঘ্য ডিফল্ট, (খ) নিজে ছাঁটা; (গ) condense বানাইনি (নিচে) |
+| 10.6 Validators | **সম্পন্ন ও যাচাইকৃত** | `validators.py` + gate-এ যুক্ত; সাতটির প্রতিটি নির্দিষ্ট ভুল ধরে (নিচে) |
+| 10.7 Ollama সেটিং | **সম্পন্ন (প্রকৃত Ollama-য় চালানো বাকি)** | `repeat_penalty`, `num_predict`, `stop`, `keep_alive`, temperature; payload-এ শুধু set করলে যায় |
+| 10.8 Groq adapter | **সম্পন্ন (আসল Groq-এ চালানো হয়নি)** | নিচে: আসল localhost HTTP সার্ভারে SSE, 429, key, বন্ধ model, cache, cancel পরীক্ষিত |
+| 10.9 Condense mode | **বানাইনি** | প্ল্যানে ঐচ্ছিক ও ডিফল্ট বন্ধ ছিল; লাইন-প্রতি অনুমোদনের UI লাগে |
+
+### সবচেয়ে গুরুত্বপূর্ণ: কী মাপা হয়নি
+
+- **কোনো আসল model-এ চালানো হয়নি।** এই sandbox-এ Ollama নেই, Groq পৌঁছানো যায় না (key-ও নেই)। সব end-to-end test একটি **নকল মডেল** (`tests/story_v2_fakes.py`) দিয়ে, যে ভালো মডেলের মতো উত্তর দেয় এবং ইচ্ছে করে ভুলও করতে পারে। তাই যা প্রমাণিত: **কোডের অংশ** (গল্প বদলায় না, ভাঙা উত্তর ধরা পড়ে, retry, cancel, gate)। যা প্রমাণিত **নয়**: আসল 3B/7B/Groq মডেল জায়গা, জিনিস ও ভঙ্গি **কতটা ঠিক** বাছে। সেই সংখ্যা `python -m tools.eval_story --llm configured` দিয়ে আপনার কাছে বা Codespace-এ মাপতে হবে।
+- **G3 (`my life my rules`) চালানো হয়নি।** গল্পের হুবহু লেখা আমার কাছে নেই, আর আপনার গল্পে আমার বানানো লাইন বসাতে চাইনি। লেখাটি `apps/api/tests/fixtures/golden/g3_my_life_my_rules.bn.txt`-এ পেস্ট করলেই scorecard চলবে (নিচে "আপনার করণীয়")।
+- **Fixture যা বানিয়েছি:** G1 (ছাত্র-শিক্ষক-গ্রন্থাগারিক, Script mode, নির্দেশসহ) ও G4 (গ্রামীণ লোককাহিনি, গদ্য, `—` ও `“”` সংলাপ)। দুটোই আমার লেখা মৌলিক গল্প, **আপনি একবার পড়ে দেখুন** (ভাষা স্বাভাবিক কি না)। G2/G2b (ইতিহাস/ইসলামিক, আপনার তথ্য-যাচাই লাগবে) ও G5 এখনো নেই: Phase 15/16-এর কাজ।
+- **Groq আসল সার্ভারে চালানো হয়নি।** adapter OpenAI-সামঞ্জস্যপূর্ণ API ধরে লেখা ও একটি নকল Groq সার্ভারে পরীক্ষিত। আমি Groq-এর নথি ও changelog (২০২৬-১২-০৩-এ পড়া) থেকে জেনেছি: JSON mode (`response_format: json_object`) আছে; `llama-3.3-70b-versatile` ও `llama-3.1-8b-instant` **২০২৬-০৮-১৬ থেকে বন্ধ**; `openai/gpt-oss-20b/120b` আছে। তবু আসল API কেমন সাড়া দেয় (যেমন `reasoning_effort` কোন model নেয়) আমি দেখিনি।
+
+### Tests
+
+| | আগে (Phase 9) | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 916 pass | **1089 pass, 0 fail, 0 skip** (তিনটি ভাগে চালানো; sandbox-এর ৩০০ s সীমার জন্য) |
+| নতুন test | | **173**: segmenter 25, vocabulary ও নির্দেশ 14, planner ও বক্তা 14, Story Card ও Director 25, পাইপলাইন 26, validator 21, Groq/cache/fallback 27, Ollama সেটিং 4, job ও API 13, scorecard 4 |
+| Web `tsc --noEmit` | পাস | পাস |
+| ব্রাউজার (headless Chromium, 390x844) | | scene card, জায়গার তালিকা বেছে সংরক্ষণ, stats বাক্য: **0টি console/page error**; ছবি: `docs/images/ui-phase10-*.png` |
+
+**বিদ্যমান কোনো test বদলাতে হয়নি** (Phase 9-এ analyze `202` হওয়ায় যা করতে হয়েছিল, এবার তা হয়নি): পুরোনো engine ও পুরোনো storyboard এর পথ অক্ষত রাখার ফল। System check-এর LLM সারির লেবেল Groq-ও দেখাতে এখন `Language model (Ollama)` বা `Language model (Groq)`; (শুধু check নিজে ভেঙে পড়লে যে সাধারণ লেবেল ছাপে সেটি `Language model`)।
+
+**Mutation যাচাই (ইচ্ছে করে কোড ভেঙে test ধরে কি না):** ছয়টি ভাঙা: সংলাপের শেষ অক্ষর হারানো, coverage সবসময় পাস, speaker-tag বাদ না দেওয়া, Groq-র 429-এ অপেক্ষা না করা, ব্যর্থ সার্ভিস fallback-এ ঢাকা, ভাঙা শব্দ অনুমোদন। **একটি প্রথমে ধরা পড়েনি** (সংলাপের শেষ অক্ষর): আমার test `compare_key` দিয়ে তুলনা করত, যা যতিচিহ্ন বাদ দেয়। অক্ষরে-অক্ষরে strict test যোগ করে আবার ভেঙে দেখেছি: এবার ধরা পড়ে। এখন ছয়টিই ধরা পড়ে।
+
+### পরীক্ষা চালানোর সময় ধরা পড়া ভুল (সবগুলো ঠিক করা)
+
+1. **Planner-এ অসীম loop:** খুব লম্বা গল্পে "প্রতি scene-এ ≤5 beat" নিয়মের কারণে scene সংখ্যা ৬০-এ নামতেই পারত না, অথচ loop শুধু সময়ের লক্ষ্য বাড়াত। test ঝুলে গিয়েছিল। এখন beat-সীমা, অনুচ্ছেদ-সীমা ও ন্যূনতম দৈর্ঘ্য একসঙ্গে বাড়ে; তাতেও না ধরলে পরিষ্কার ত্রুটি ("গল্পটি ~N মিনিটের, ভাগ করুন")।
+2. **ব্যর্থ সার্ভিস চুপচাপ ঢাকা:** মডেল প্রতি call-এ HTTP 500 দিলেও pipeline "fallback card" দিয়ে খালি storyboard বানিয়ে ফেলছিল। এখন পার্থক্য: মডেল **উত্তর দিয়েছে কিন্তু ভুল** (retry, তারপর নিরাপদ ট্যাগ + লাল চিহ্ন) বনাম **সার্ভিস ব্যর্থ** (retry, তারপর job ব্যর্থ ও কারণ)। Groq-র `json_validate_failed` প্রথম ধরনের।
+3. **Quote-এ একাধিক বক্তা:** `“আসব?” বলল সে। “না,” বলল মা, “এখন নয়।”` ভুল বক্তার সঙ্গে জুড়ত। tag-কে "আগের quote-এর শেষ" বনাম "পরের quote-এর শুরু" হিসেবে আলাদা করে ঠিক করেছি।
+4. **tag-বাক্য লাইনের শেষে:** `ঘাটে বসে ছিল মিরা। সে মাঝির দিকে তাকিয়ে বলল,` (পরের লাইনে সংলাপ): শুধু "পুরো লাইন tag" ধরত। এখন শেষ বাক্যটি tag হলে আগের বাক্য narration থাকে।
+5. `[জায়গা: ...]`-এর লাইন গুনে তিন লাইনের অনুচ্ছেদকে তালিকা (cluster) ধরত; এখন নির্দেশ-লাইন গোনা হয় না।
+6. আমার নিজের test-এ দুটি ভুল (যে scene-এ সংলাপ নেই সেটি বদলে বদল ধরার আশা)। প্রোডাক্টের ত্রুটি নয়।
+
+### Phase 10-এ যা বদলেছে (আচরণ): আপনার জানা দরকার
+
+**গল্প ও storyboard**
+- **Narration ও সংলাপ আপনার লেখা হুবহু (অক্ষরে-অক্ষরে, শুধু Unicode NFC)।** মডেল বাংলা লেখে না। প্রতিটি scene-এর narration বা সংলাপ এক বা একাধিক beat থেকে কপি।
+- **এখন storyboard-এ কিছু লেখা ইংরেজি:** `summary` (মডেলের দেওয়া ইংরেজি এক বাক্য), scene `title` (ইংরেজি, যেমন "Window at night"), `mood`, `location`, `visual_description`। বাংলা শুধু আপনার লেখা (narration, সংলাপ, চরিত্রের নাম, `###` শিরোনাম)। আগে title/summary বাংলায় মডেলের লেখা ছিল (সেখান থেকেই `নিwebtokenমম`)।
+- **`বন্ধু বলল,` ধরনের tag-বাক্য আর পড়া হয় না** (ডিফল্ট; `STORY_DROP_SPEAKER_TAGS=0` দিলে narration হিসেবে পড়া হবে)। তবে মডেলকে "stage direction" হিসেবে দেখানো হয়।
+- **Scene এখন ছোট ও বেশি:** ~6 সেকেন্ড; 28 অনুচ্ছেদের গল্প আর ২টি scene নয় (পরীক্ষায় ≥14)। গল্প স্বাভাবিক গতিতে ৬০ সেকেন্ডের বেশি হওয়ার সম্ভাবনা বেশি (প্ল্যানের নিজের অনুমান), কারণ আমরা আর গল্প ছাঁটি না (আপনার সিদ্ধান্ত: স্বাভাবিক দৈর্ঘ্য); আসল দৈর্ঘ্য G3 দিয়ে মাপা হবে।
+- **Scene ভাঙা আনুমানিক:** কোড জায়গা-বদল ধরে অনুচ্ছেদ-সীমা ও আপনার `[জায়গা: ...]` থেকে; একই অনুচ্ছেদের মাঝে জায়গা বদলালে একটি scene-এ ভুল জায়গা আসতে পারে।
+- নতুন optional field: `Scene.direction` (ট্যাগ: জায়গা, জিনিস, ভঙ্গি, shot, flags, উৎস)। পুরোনো storyboard-এ নেই; তাতে সমস্যা নেই।
+- **বক্তা অজানা হলে** `unknown_speaker` নামে একটি চরিত্র তৈরি হয় এবং gate সমস্যা দেখায়; কোনো অনুমান করা চরিত্রকে লাইন দেওয়া হয় না।
+
+**Approve gate (এখন আসল কাজ করে)**
+- Coverage (গল্পের সব শব্দ, একই ক্রমে, ≥98%), গল্পে নেই এমন লেখা, পুনরাবৃত্ত বাক্য, ভাঙা শব্দ, ইংরেজি field-এ বাংলা, তালিকার বাইরের ট্যাগ, অজানা জায়গা/বক্তা, খুব কম scene, বোঝা-না-যাওয়া `[...]`।
+- Coverage **শব্দ** মেলায়, **যতিচিহ্ন ও ফাঁকা নয়**: একটি `।` বদলালে gate ধরবে না (অক্ষরে-অক্ষরে নিশ্চয়তা pipeline-এর test-এ, gate-এ নয়)। ইচ্ছাকৃত নকশা, নইলে ফাঁকা বদলালেই সমস্যা দেখাত।
+- এই সবই শুধু **engine v2-র storyboard-এ** (যাতে `direction` আছে) চলে; পুরোনো বা হাতে বানানো storyboard-কে গল্পের সঙ্গে মেলানো হয় না। ব্যতিক্রম: ভাঙা শব্দ ও পুনরাবৃত্তি-loop সবজায়গায় চলে।
+- Editor-এ সমস্যা ঠিক করলে নিজে সরে যায়। নতুন: scene edit-এ **"Place for the picture"** তালিকা (`GET /api/vocabulary`)।
+
+**Model ও provider**
+- `STORY_ENGINE=v2` ডিফল্ট (`.env`)। **কোডে `Settings(...)` হাতে বানালে ডিফল্ট `legacy`**, যাতে পুরোনো test ও ব্যবহার না ভাঙে; `get_settings()` env থেকে `v2` ধরে।
+- Ollama: `OLLAMA_REPEAT_PENALTY=1.15` (আমার শুরুর অনুমান, মেপে ঠিক হয়নি), `OLLAMA_KEEP_ALIVE=10m`, `OLLAMA_TEMPERATURE=0.2`। **এই মান আসল Ollama-য় মাপা হয়নি**; লুপ থাকলে বাড়ান, উত্তর অদ্ভুত হলে কমান।
+- `model_hint`-এর লেখা বদলেছে: 3B model-ও এখন চলে কারণ সে শুধু ট্যাগ দেয় ("short English tags")। বাংলা ভুল পড়ার সম্ভাবনা আছে বলে scene-এ দেখে নিতে বলে।
+- **Groq (ঐচ্ছিক):** `LLM_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL`। **`GROQ_MODEL`-এর কোনো ডিফল্ট নেই** (Groq model বন্ধ করে দেয়; System check model আছে কি না দেখে)। সীমা পেলে বা Groq বন্ধ থাকলে বাকি কাজ local Ollama-য় চলে ও কারণ লেখা থাকে। ভুল key বা বন্ধ model **চুপচাপ ঢাকা হয় না** (ত্রুটি দেখায়)। গ্রহণ-করা উত্তর `storage/llm_cache/`-এ cache হয় (পুনরায় চালালে কোটা খরচ নেই; বাতিল-করা উত্তর cache হয় না)।
+- **গোপনীয়তা:** Groq ব্যবহার করলে **গল্পের লেখা Groq-এ যায়**। পাতার সূচকে ("… on groq, story text is sent there") ও System check-এ স্পষ্ট লেখা আছে। Groq-এর ডেটা-নীতি আপনাকে একবার দেখে নিতে হবে।
+- `/api/health`-এ নতুন `provider`, `cloud` (আগের `ollama` key একই নামে আছে)।
+
+### Golden scorecard (নকল মডেলে, শুধু কোডের অংশ)
+
+`python -m tools.eval_story tests/fixtures/golden/g1_dialogue_script.bn.txt tests/fixtures/golden/g4_folk_prose.bn.txt`: দুটিতেই সব মাপা লক্ষ্য পূরণ।
+
+| মাপ | G1 (Script) | G4 (গদ্য) | লক্ষ্য |
+| --- | --- | --- | --- |
+| Coverage / গল্পে নেই এমন লেখা | 100% / 0 | 100% / 0 | 100% / 0 |
+| পুনরাবৃত্ত বাক্য / ভাঙা শব্দ | 0 / 0 | 0 / 0 | 0 / 0 |
+| Scene | 12 (ন্যূনতম 6) | ন্যূনতম পার | ≥ ন্যূনতম |
+| বক্তা শুদ্ধ (G1: আমার লেখা expectation ফাইলের সঙ্গে) | 11/11 | **মাপা হয়নি** | 100% |
+| অজানা বক্তা / অমীমাংসিত জায়গা / চুপচাপ ডিফল্ট | 0 / 0 / 0 | 0 / 0 / 0 | 0 |
+| জায়গা expectation-এর সঙ্গে মেলে (G1: 5টি scene) | 5/5 | নেই | ≥ 90% |
+
+**এই সংখ্যার সীমা:** নকল মডেল সব scene-এ একই জায়গা (`library`) বা লেখকের নির্দেশ বসায়; তাই "জায়গা মেলে" G1-এ প্রধানত **আপনার `[জায়গা: ...]` নির্দেশ** মাপছে, মডেলের বুদ্ধি নয়। G4-এর বক্তা-শুদ্ধতা মাপিনি (সর্বনাম `সে` বক্তার ক্ষেত্রে মডেলের উত্তরের ওপর নির্ভর, নকল মডেল সেটি ঠিকভাবে পারে না)। Audio QA, burned subtitle, loudness, চলমান frame: পরের phase-এর।
+
+### সিদ্ধান্ত ও সতর্কতা
+
+- **Scene সংখ্যার সীমা:** প্ল্যান বলেছিল ন্যূনতম `ceil(দৈর্ঘ্য / 6 s)`। pipeline সেটাই লক্ষ্য রাখে (~6 s scene)। কিন্তু **gate-এর সীমা `ceil(দৈর্ঘ্য / 10 s)`** (আমার সিদ্ধান্ত): পরে কেউ scene হাতে মিলিয়ে দিলে যেন আটকে না যায়। `planner.py`-এর `SCENE_FLOOR_SECONDS` বদলালেই হয়।
+- **একটি Director call ≤3 scene বা ≤5 beat** (প্ল্যানের "৩-৫ beat" মেনে); G1-এ (15 beat, 12 scene) 1 Story Card + 4 Director call।
+- **Phase 11-এর জন্য বীজ:** `assets/vocab/*.json` (12টি ফাইল; জায়গা 34, জিনিস 40, ভঙ্গি 17, অভিব্যক্তি 15, রূপক 12, শব্দ 12...)। প্ল্যানের Appendix C ও 11.5-এর তালিকা ধরে; প্রতি এন্ট্রিতে বাংলা-ইংরেজি প্রতিশব্দ। **তালিকার অনেক id (বসা, জানালার পাশে, বই, ল্যাপটপ...) এখনো আঁকা যায় না**: ট্যাগ গল্পের সত্য বলে, Phase 11 ছবি আঁকবে ও Resolver মেলাবে।
+- **নামহীন চরিত্র** (`বন্ধু`) নিজে চরিত্র হয়; "মানুষ/সমাজ" `groups` হিসেবে Story Card-এ থাকে, কিন্তু storyboard-এ এখনো কোনো রূপ নেই (Phase 11.6)।
+- চরিত্রের চেহারা বন্ধ তালিকা থেকে: মডেল না পারলে চেহারা **খালি** রাখা হয় (ডিফল্ট চেহারা নয়) এবং gate "Characters tab-এ বর্ণনা দিন" বলে।
+- Story Card-এর **রং** (`colors`) মডেল ১৪টি রঙের তালিকা থেকে বাছে, যাতে দুজন একই পোশাকে একই রং না হয়।
+- **এখনো নেই:** উদ্ধৃতির ভেতর উদ্ধৃতি সংলাপ ধরা; Condense mode (10.9); ছবি আঁকা (Phase 11); `card`/`prop_text` নির্দেশ (Phase 16: এখন শুধু `info:` flag)।
+- `apps/web/node_modules` ও `.next` zip-এ নেই। UI যাচাই `next dev` মোডে, ফোনের মাপের headless Chromium-এ; আসল ফোনে নয়।
+
+### আপনার করণীয়
+
+1. **G3 গল্পের হুবহু লেখা** `apps/api/tests/fixtures/golden/g3_my_life_my_rules.bn.txt`-এ রাখুন (বা এখানে পাঠান)। তারপর `cd apps/api && python -m tools.eval_story tests/fixtures/golden/g3_my_life_my_rules.bn.txt`। আপনি জানেন এমন বক্তা/জায়গা লিখে রাখলে (`g3_my_life_my_rules.expect.json`, G1-এরটি নমুনা) scorecard সেটির সঙ্গে মেলাবে।
+2. G1 ও G4 গল্প দুটি পড়ে দেখুন: স্বাভাবিক লাগে কি না।
+3. **আসল model-এ মাপুন:** `python -m tools.eval_story <গল্প> --llm configured`। প্রথমে Ollama-র 3B ও 7B-তে (দুটিতে `OLLAMA_MODEL` বদলে), তারপর Groq-এ। ফলের scorecard পাঠান: এর ওপর ভিত্তি করে ডিফল্ট model ও `OLLAMA_REPEAT_PENALTY` ঠিক হবে।
+4. Groq: https://console.groq.com/keys থেকে key, Codespaces secret `GROQ_API_KEY`; `GROQ_MODEL` বাছুন https://console.groq.com/docs/models থেকে (আমার চোখে পড়া সম্ভাব্য প্রার্থী: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`; যাচাই করে নিন); আপনার account-এর rate limit সংখ্যা limits পাতায়; Groq-এর ডেটা-নীতি পড়ে নিন।
+5. Codespace নতুন করে খুলে System check সবুজ কি না, আর একটি আসল গল্পে Analyze চালিয়ে ফল দেখুন (Phase 9-এর বাকি কাজের মতোই)।
+
+### নতুন বা বদলানো ফাইল (Phase 9 zip-এর তুলনায়)
+
+নতুন: `apps/api/app/story_engine/{segmenter,hints,vocab,textutil,speakers,planner,story_card,director,assemble,pipeline,validators,overview}.py`, `apps/api/app/llm/{groq,cache,fallback,factory}.py`, `apps/api/app/routers/vocabulary.py`, `apps/api/tools/eval_story.py`, `assets/vocab/*.json` (12টি), `docs/story-engine.md`, `docs/images/ui-phase10-*.png`, `apps/api/tests/{story_v2_fakes.py, fixtures/golden/*, test_story_{segmenter,vocab_hints,planner_speakers,card_director,pipeline,validators,engine_v2_api}.py, test_llm_groq.py, test_ollama_options.py, test_eval_story.py}`।
+বদলানো (ছোট, নির্দিষ্ট): `schemas/story.py` (+ঐচ্ছিক `direction`), `schemas/project.py` (stats-এ নতুন field), `story_engine/{analysis_job,analyzer,gate,llm_schema}.py`, `llm/{base,ollama,suitability}.py`, `routers/{projects,storyboard,health}.py`, `system_check.py`, `config.py`, `deps.py`, `main.py`, web-এর `scene-editor.tsx`, `storyboard-view.tsx`, `llm-status.tsx`, `projects/[id]/page.tsx`, `lib/api.ts`, `types/{story,project,system}.ts`, `.env.example`, `.gitignore`, `README.md`।
+`analyzer.py`-এর একমাত্র বদল: পুরোনো one-call মডেলকে `direction` field চাওয়া থেকে আটকানো (নইলে schema তাকে বাধ্যতামূলক করে দিত)।

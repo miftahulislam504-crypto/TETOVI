@@ -1,7 +1,7 @@
 # Story to Video
 
 বাংলা বা English গল্প থেকে narrated 2D ভিডিও তৈরির সিস্টেম। পুরো পরিকল্পনা: `story-to-video-complete-plan.md`।
-বর্তমান অবস্থা: Phase 1 থেকে Phase 6 (Foundation, Story Intelligence, Voice Engine, 2D Visual Engine, Timeline ও Video Rendering, GitHub Automation) সম্পন্ন (code level); Phase 7 (9:16 ও 1:1 পালিশ, character rigging, lip-sync, character-প্রতি voice) এবং Phase 8 (emotion model ও ElevenLabs voice, batch rendering, project template) সম্পন্ন (code level)। আসল ElevenLabs ও আসল GitHub-এ চালানো বাকি। বিস্তারিত `Progress.md`-তে।
+বর্তমান অবস্থা: **Phase 10 (গল্প ঠিকভাবে ভাঙা) সম্পন্ন (code level; আসল model-এ মাপা বাকি)**: কোড গল্প ভাঙে ও বক্তা খোঁজে, মডেল শুধু ইংরেজি ট্যাগ বসায়, গল্পের লেখা হুবহু থাকে; Script mode ও `[জায়গা: ...]` নির্দেশ; ঐচ্ছিক Groq; নতুন validator ও `python -m tools.eval_story`। বিস্তারিত `docs/story-engine.md`। আগে: Phase 9 (Stabilize): analyze পেছনে চলে (504 নেই), System check, বাংলা ফন্ট, input cleaner, approve gate, CI; পরিকল্পনা `docs/update-plan-v2.md`-এ। আগের: Phase 1 থেকে Phase 6 (Foundation, Story Intelligence, Voice Engine, 2D Visual Engine, Timeline ও Video Rendering, GitHub Automation) সম্পন্ন (code level); Phase 7 (9:16 ও 1:1 পালিশ, character rigging, lip-sync, character-প্রতি voice) এবং Phase 8 (emotion model ও ElevenLabs voice, batch rendering, project template) সম্পন্ন (code level)। আসল ElevenLabs ও আসল GitHub-এ চালানো বাকি। বিস্তারিত `Progress.md`-তে।
 
 কোনো Paid AI API ব্যবহার করা হয় না। LLM চলে নিজের মেশিনে Ollama দিয়ে; voice চলে নিজের মেশিনে Piper বা MMS দিয়ে; frame আঁকা হয় code দিয়ে (SVG), কোনো image model লাগে না।
 
@@ -15,6 +15,15 @@
 
 Model ব্যবহারের আগে তার license ও commercial-use শর্ত যাচাই করুন (plan, rule 3)। অন্য model ব্যবহার করতে
 `OLLAMA_MODEL` বদলান।
+
+## Codespaces বা নতুন মেশিনে এক ধাপে
+
+```bash
+bash scripts/setup.sh          # FFmpeg, Python ও web package, .env ফাইল (Codespace নিজেই এটি চালায)
+python3 scripts/doctor.py      # সব ঠিক আছে কি না: কারণ ও করণীয়সহ
+```
+
+ধাপে ধাপে, ফোন থেকে, port 8000 public করা সহ: `docs/codespaces.md`। পাতার ওপরের **System check** বারও একই পরীক্ষা দেখায়।
 
 ## Backend চালানো
 
@@ -47,20 +56,29 @@ build-এ ইন্টারনেট লাগবে।
 ```bash
 cd apps/api
 pytest            # অথবা: python -m unittest discover -s tests
+cd ../web && npx tsc --noEmit && npm run build
 ```
+
+CI (`.github/workflows/ci.yml`) প্রতি push-এ এগুলো চালায়; কোনো test dependency-র অভাবে skip হলে CI লাল হয়।
 
 ## Endpoints (Phase 1 থেকে 5)
 
 | Method | Path | কাজ |
 | --- | --- | --- |
-| GET | `/api/health` | API ও Ollama model-এর অবস্থা |
+| GET | `/api/health` | API ও Ollama model-এর অবস্থা, সঙ্গে model-আকার অনুযায়ী ইঙ্গিত (`model_hint`) |
+| GET | `/api/system-check` | FFmpeg ও তার codec, বাংলা ফন্ট, Ollama, voice, storage, GitHub: প্রতিটির কারণ ও করণীয় |
 | POST, GET | `/api/projects` | Project তৈরি, তালিকা |
 | GET, PUT, DELETE | `/api/projects/{id}` | Project দেখা, বদলানো, মোছা |
-| POST | `/api/projects/{id}/analyze-story` | Ollama দিয়ে গল্প বিশ্লেষণ, validated Story JSON সংরক্ষণ |
+| POST | `/api/projects/{id}/analyze-story` | গল্প বিশ্লেষণ শুরু: **`202` ও `job_id` সঙ্গে সঙ্গে ফেরত**, কাজ পেছনে চলে (চলমান থাকলে সেই job-ই ফেরে) |
+| GET | `/api/generation-jobs/{job_id}` | Job-এর `status`, `stage`, `progress` (0 থেকে 1), `message`, `error`, `warnings` |
+| POST | `/api/generation-jobs/{job_id}/cancel` | Job থামানো (model-এর call মাঝপথে থামে; storyboard বদলায় না) |
+| GET | `/api/projects/{id}/generation-jobs` | প্রজেক্টের চলমান job (পাতা reload করলে এখান থেকে ফিরে পায়) |
+| GET | `/api/projects/{id}/story-stats` | গল্প পরিষ্কার করার পর অনুচ্ছেদ সংখ্যা ও আনুমানিক পড়ার দৈর্ঘ্য |
+| GET | `/api/projects/{id}/storyboard-check` | Storyboard অনুমোদনযোগ্য কি না, না হলে কারণের তালিকা |
 | GET | `/api/projects/{id}/storyboard` | সংরক্ষিত Story JSON |
 | PUT | `/api/projects/{id}/scenes/{scene_id}` | একটি scene সম্পাদনা (project ফেরত দেয়) |
 | PUT | `/api/projects/{id}/characters/{character_id}` | একটি character (bible) সম্পাদনা |
-| POST | `/api/projects/{id}/approve-storyboard` | Storyboard অনুমোদন; পরে edit করলে বাতিল |
+| POST | `/api/projects/{id}/approve-storyboard` | Storyboard অনুমোদন; সমস্যা থাকলে `409` ও কারণ, `{"accept_problems": true}` দিলে জেনেশুনে অনুমোদন; পরে edit করলে বাতিল |
 | GET | `/api/voices` | সব voice ও তাদের availability |
 | GET, POST, PUT | `/api/projects/{id}/voice/...` | Voice অবস্থা, generate, regenerate, segment override, character-প্রতি voice (`voice/cast`), audio |
 | GET | `/api/projects/{id}/subtitles.srt` | Subtitle (সব scene-এর voice তৈরি থাকলে) |
@@ -73,7 +91,7 @@ pytest            # অথবা: python -m unittest discover -s tests
 | GET, POST, PUT, DELETE | `/api/templates`, `/api/templates/{id}`, `/api/templates/{id}/projects` | Project template (Phase 8) |
 | PUT, GET | `/api/projects/{id}/voice/emotion-model`, `/voice/credits`; `/api/voice/credits` | Emotion model ও ElevenLabs credit (Phase 8) |
 
-Voice endpoint-এর পুরো তালিকা: `docs/voice-engine.md`। Visual: `docs/visual-engine.md`। Timeline ও render: `docs/render-engine.md`।
+গল্প লেখার নিয়ম (Script mode, `[...]` নির্দেশ), যাচাই ও Groq: `docs/story-engine.md`। Voice endpoint-এর পুরো তালিকা: `docs/voice-engine.md`। Visual: `docs/visual-engine.md`। Timeline ও render: `docs/render-engine.md`।
 
 ## ভিডিও render
 

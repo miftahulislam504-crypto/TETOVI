@@ -1,0 +1,298 @@
+{
+  "kind": "poses",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "stand",
+      "label_en": "standing",
+      "synonyms_en": [
+        "standing",
+        "stands",
+        "standing still"
+      ],
+      "synonyms_bn": [
+        "দাঁড়িয়ে",
+        "দাঁড়ানো",
+        "দাঁড়াল",
+        "দাঁড়িয়ে আছে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sit_chair",
+      "label_en": "sitting on a chair",
+      "synonyms_en": [
+        "sitting",
+        "sitting on a chair",
+        "seated"
+      ],
+      "synonyms_bn": [
+        "চেয়ারে বসে",
+        "বসে",
+        "বসে আছে",
+        "বসা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sit_floor",
+      "label_en": "sitting on the floor",
+      "synonyms_en": [
+        "sitting on the floor",
+        "sits on the ground"
+      ],
+      "synonyms_bn": [
+        "মেঝেতে বসে",
+        "মাটিতে বসে",
+        "মেঝেতে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sit_window",
+      "label_en": "sitting by the window, looking out",
+      "synonyms_en": [
+        "sitting by the window",
+        "looking out of the window",
+        "looks at the sky"
+      ],
+      "synonyms_bn": [
+        "জানালার পাশে বসে",
+        "আকাশের দিকে তাকিয়ে",
+        "জানালা দিয়ে তাকিয়ে",
+        "জানালার দিকে তাকিয়ে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "walk_side",
+      "label_en": "walking, seen from the side",
+      "synonyms_en": [
+        "walking",
+        "walks",
+        "walking along"
+      ],
+      "synonyms_bn": [
+        "হাঁটছে",
+        "হাঁটতে",
+        "হেঁটে",
+        "হাঁটা",
+        "হাঁটল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "run",
+      "label_en": "running",
+      "synonyms_en": [
+        "running",
+        "runs",
+        "rushing"
+      ],
+      "synonyms_bn": [
+        "দৌড়াচ্ছে",
+        "দৌড়ে",
+        "ছুটে",
+        "দৌড়াল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "talk_gesture",
+      "label_en": "talking with hand gestures",
+      "synonyms_en": [
+        "talking",
+        "speaking",
+        "explaining",
+        "gesturing"
+      ],
+      "synonyms_bn": [
+        "কথা বলছে",
+        "বলছে",
+        "ব্যাখ্যা করছে",
+        "বোঝাচ্ছে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "point_finger",
+      "label_en": "raising a finger",
+      "synonyms_en": [
+        "pointing",
+        "raising a finger",
+        "pointing a finger"
+      ],
+      "synonyms_bn": [
+        "আঙুল তুলে",
+        "আঙুল তোলা",
+        "আঙুল দেখিয়ে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "think_chin",
+      "label_en": "thinking, hand on chin",
+      "synonyms_en": [
+        "thinking",
+        "thinks",
+        "pondering",
+        "lost in thought"
+      ],
+      "synonyms_bn": [
+        "চিন্তা করছে",
+        "ভাবছে",
+        "ভাবনায়",
+        "চিন্তায় মগ্ন",
+        "চিন্তা করে",
+        "ভাবতে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "fold_arms",
+      "label_en": "arms folded",
+      "synonyms_en": [
+        "arms folded",
+        "arms crossed",
+        "folding arms"
+      ],
+      "synonyms_bn": [
+        "হাত গুটিয়ে",
+        "হাত গুটানো",
+        "হাত বুকে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "laugh",
+      "label_en": "laughing",
+      "synonyms_en": [
+        "laughing",
+        "laughs",
+        "smiling broadly"
+      ],
+      "synonyms_bn": [
+        "হাসছে",
+        "হাসিমুখে",
+        "হেসে",
+        "হাসল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "cry",
+      "label_en": "crying",
+      "synonyms_en": [
+        "crying",
+        "cries",
+        "in tears",
+        "weeping"
+      ],
+      "synonyms_bn": [
+        "কাঁদছে",
+        "কান্না",
+        "কেঁদে",
+        "কাঁদল",
+        "চোখে জল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "shrug",
+      "label_en": "shrugging",
+      "synonyms_en": [
+        "shrugging",
+        "shrugs"
+      ],
+      "synonyms_bn": [
+        "কাঁধ ঝাঁকিয়ে",
+        "কাঁধ ঝাঁকাল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "turn_back",
+      "label_en": "turned away, back to the viewer",
+      "synonyms_en": [
+        "turning away",
+        "back turned",
+        "walking away"
+      ],
+      "synonyms_bn": [
+        "পেছন ফিরে",
+        "পিছন ফিরে",
+        "পিঠ ফিরিয়ে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "write_type",
+      "label_en": "writing or typing",
+      "synonyms_en": [
+        "writing",
+        "typing",
+        "writes",
+        "types",
+        "working at the desk"
+      ],
+      "synonyms_bn": [
+        "লিখছে",
+        "লেখা",
+        "টাইপ করছে",
+        "লিখতে",
+        "লিখল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hold_phone",
+      "label_en": "holding a phone",
+      "synonyms_en": [
+        "holding a phone",
+        "looking at the phone",
+        "scrolling"
+      ],
+      "synonyms_bn": [
+        "ফোন ধরে",
+        "ফোনে",
+        "ফোনের দিকে",
+        "মোবাইলে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "raised",
+      "label_en": "arms raised",
+      "synonyms_en": [
+        "arms raised",
+        "waving",
+        "raising hands",
+        "cheering"
+      ],
+      "synonyms_bn": [
+        "হাত তুলে",
+        "হাত নাড়ছে",
+        "হাত উঁচু করে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

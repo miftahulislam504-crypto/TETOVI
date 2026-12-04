@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException
 from app.config import Settings, get_settings
 from app.database import connect
 from app.llm.base import LLMClient
-from app.llm.ollama import OllamaClient
+from app.llm.factory import build_llm
 from app.tts.elevenlabs import ElevenLabsSettings
 from app.tts.registry import VoiceConfigError, VoiceRegistry, load_voice_specs
 from app.visual_engine.raster import FrameRasterizer
@@ -25,12 +25,7 @@ def get_db(settings: Settings = Depends(get_settings)) -> Iterator[sqlite3.Conne
 
 
 def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient:
-    return OllamaClient(
-        base_url=settings.ollama_base_url,
-        model=settings.ollama_model,
-        timeout=settings.ollama_timeout_seconds,
-        num_ctx=settings.ollama_num_ctx,
-    )
+    return build_llm(settings)
 
 
 @lru_cache

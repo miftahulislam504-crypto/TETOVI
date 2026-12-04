@@ -1,0 +1,5 @@
+node_modules/
+out/
+# Made by `npm run prepare-assets`: a copy of the bundled font, and a test narration and music made by FFmpeg.
+public/fonts/
+public/spike/

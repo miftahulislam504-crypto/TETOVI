@@ -12,6 +12,7 @@ try:
 except ImportError:  # fastapi, pydantic or httpx is not installed in this environment
     TestClient = None
 
+from api_helpers import analyze
 from fakes import FakeLLM, valid_story, valid_story_json
 
 PROJECT = {"title": "River", "story_text": "A boy crosses a river.", "language": "en"}
@@ -35,9 +36,9 @@ class StoryboardApiTests(unittest.TestCase):
         llm = FakeLLM(llm_responses or [valid_story_json()])
         self.app.dependency_overrides[get_llm] = lambda: llm
         project = self.client.post("/api/projects", json=PROJECT).json()
-        response = self.client.post(f"/api/projects/{project['id']}/analyze-story")
-        self.assertEqual(response.status_code, 200, response.text)
-        return project["id"], response.json()
+        job = analyze(self.client, project["id"])
+        self.assertEqual(job["status"], "succeeded", job)
+        return project["id"], job
 
     def test_edit_scene_persists_and_returns_project(self):
         pid, _ = self.project_with_storyboard()
@@ -93,8 +94,7 @@ class StoryboardApiTests(unittest.TestCase):
     def test_regenerating_replaces_edits_and_approval(self):
         pid, _ = self.project_with_storyboard([valid_story_json(), valid_story_json()])
         self.client.post(f"/api/projects/{pid}/approve-storyboard")
-        again = self.client.post(f"/api/projects/{pid}/analyze-story")
-        self.assertEqual(again.status_code, 200)
+        self.assertEqual(analyze(self.client, pid)["status"], "succeeded")
         self.assertEqual(self.client.get(f"/api/projects/{pid}").json()["status"], "analyzed")
 
     def test_analyze_reports_unfixed_quality_problems_as_warnings(self):
@@ -104,6 +104,55 @@ class StoryboardApiTests(unittest.TestCase):
         _, body = self.project_with_storyboard([raw, raw])  # llm_max_retries=1 gives two attempts
         self.assertEqual(len(body["warnings"]), 1)
         self.assertIn("nila", body["warnings"][0])
+
+    # ---- the approve gate (Phase 9.5) ------------------------------------------------------
+
+    def incomplete_project(self):
+        incomplete = valid_story()
+        incomplete["characters"][1]["clothing"] = ""
+        raw = json.dumps(incomplete)
+        pid, _ = self.project_with_storyboard([raw, raw])
+        return pid
+
+    def test_a_clean_storyboard_passes_the_check_and_is_approved_as_before(self):
+        pid, _ = self.project_with_storyboard()
+        self.assertEqual(self.client.get(f"/api/projects/{pid}/storyboard-check").json(), {"ok": True, "problems": []})
+        approved = self.client.post(f"/api/projects/{pid}/approve-storyboard")
+        self.assertEqual((approved.status_code, approved.json()["status"]), (200, "approved"))
+
+    def test_a_storyboard_with_problems_cannot_be_approved_and_the_reasons_come_back(self):
+        pid = self.incomplete_project()
+        check = self.client.get(f"/api/projects/{pid}/storyboard-check").json()
+        self.assertFalse(check["ok"])
+        self.assertIn("nila", check["problems"][0])
+        blocked = self.client.post(f"/api/projects/{pid}/approve-storyboard")
+        self.assertEqual(blocked.status_code, 409)
+        detail = blocked.json()["detail"]
+        self.assertEqual(detail["problems"], check["problems"])
+        self.assertIn("cannot be approved yet", detail["message"])
+        self.assertEqual(self.client.get(f"/api/projects/{pid}").json()["status"], "analyzed")
+
+    def test_the_person_can_approve_anyway_knowing_the_problems(self):
+        pid = self.incomplete_project()
+        approved = self.client.post(f"/api/projects/{pid}/approve-storyboard", json={"accept_problems": True})
+        self.assertEqual((approved.status_code, approved.json()["status"]), (200, "approved"))
+
+    def test_accept_problems_false_is_the_same_as_no_body(self):
+        pid = self.incomplete_project()
+        self.assertEqual(self.client.post(f"/api/projects/{pid}/approve-storyboard", json={"accept_problems": False}).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/projects/{pid}/approve-storyboard", json={"accept": True}).status_code, 422)
+
+    def test_fixing_the_problem_in_the_editor_lifts_the_block_without_accepting_anything(self):
+        pid = self.incomplete_project()
+        nila = valid_story()["characters"][1]
+        self.assertEqual(self.client.put(f"/api/projects/{pid}/characters/nila", json=nila).status_code, 200)
+        self.assertEqual(self.client.get(f"/api/projects/{pid}/storyboard-check").json()["ok"], True)
+        self.assertEqual(self.client.post(f"/api/projects/{pid}/approve-storyboard").status_code, 200)
+
+    def test_check_without_a_storyboard_is_404(self):
+        project = self.client.post("/api/projects", json=PROJECT).json()
+        self.assertEqual(self.client.get(f"/api/projects/{project['id']}/storyboard-check").status_code, 404)
+        self.assertEqual(self.client.get("/api/projects/nope/storyboard-check").status_code, 404)
 
 
 if __name__ == "__main__":

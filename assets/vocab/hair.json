@@ -1,0 +1,133 @@
+{
+  "kind": "hair",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "short_black",
+      "label_en": "short black hair",
+      "synonyms_en": [
+        "short black hair",
+        "short dark hair"
+      ],
+      "synonyms_bn": [
+        "ছোট কালো চুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "short_brown",
+      "label_en": "short brown hair",
+      "synonyms_en": [
+        "short brown hair"
+      ],
+      "synonyms_bn": [],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "long_black",
+      "label_en": "long black hair",
+      "synonyms_en": [
+        "long black hair",
+        "long hair"
+      ],
+      "synonyms_bn": [
+        "লম্বা চুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "braids",
+      "label_en": "two black braids",
+      "synonyms_en": [
+        "braids",
+        "plaits",
+        "pigtails"
+      ],
+      "synonyms_bn": [
+        "বেণী",
+        "বিনুনি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bun",
+      "label_en": "black hair in a bun",
+      "synonyms_en": [
+        "bun",
+        "hair bun"
+      ],
+      "synonyms_bn": [
+        "খোঁপা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "curly_black",
+      "label_en": "curly black hair",
+      "synonyms_en": [
+        "curly hair",
+        "curly"
+      ],
+      "synonyms_bn": [
+        "কোঁকড়া চুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bald",
+      "label_en": "bald head",
+      "synonyms_en": [
+        "bald",
+        "shaved head"
+      ],
+      "synonyms_bn": [
+        "টাক"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "grey_short",
+      "label_en": "short grey hair",
+      "synonyms_en": [
+        "short grey hair",
+        "grey hair",
+        "gray hair"
+      ],
+      "synonyms_bn": [
+        "পাকা চুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "white_short",
+      "label_en": "short white hair",
+      "synonyms_en": [
+        "white hair"
+      ],
+      "synonyms_bn": [
+        "সাদা চুল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "grey_long",
+      "label_en": "long grey hair",
+      "synonyms_en": [
+        "long grey hair"
+      ],
+      "synonyms_bn": [],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.database import connect, init_db
 from app.repositories import batches as batches_repo
+from app.repositories import projects as projects_repo
 from app.repositories import renders as renders_repo
-from app.routers import batches, codespace, github, health, projects, render, storyboard, templates, visual, voice
+from app.routers import batches, github, health, jobs, projects, render, storyboard, system, templates, visual, vocabulary, voice
 
 
 @asynccontextmanager
@@ -20,6 +21,8 @@ async def lifespan(_: FastAPI):
         renders_repo.interrupt_active(conn, keep_remote=True)
         # No batch is being driven after a restart: what had not started is cancelled.
         batches_repo.interrupt_unstarted(conn)
+        # A story analysis runs inside this process, so after a restart none is running any more.
+        projects_repo.interrupt_jobs(conn)
     finally:
         conn.close()
     render.resume_github_jobs(settings)
@@ -37,6 +40,8 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router, prefix="/api")
     app.include_router(projects.router, prefix="/api")
+    app.include_router(jobs.router, prefix="/api")
+    app.include_router(system.router, prefix="/api")
     app.include_router(storyboard.router, prefix="/api")
     app.include_router(voice.router, prefix="/api")
     app.include_router(visual.router, prefix="/api")
@@ -44,7 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(batches.router, prefix="/api")
     app.include_router(templates.router, prefix="/api")
     app.include_router(github.router, prefix="/api")
-    app.include_router(codespace.router, prefix="/api")
+    app.include_router(vocabulary.router, prefix="/api")
     return app
 
 

@@ -1,0 +1,33 @@
+{
+  "file": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "duration_seconds": 10.517,
+    "size_mb": 2.75
+  },
+  "sync": {
+    "flash_seconds": 2.0,
+    "beep_seconds": 2.0001041666666666,
+    "beep_minus_flash_ms": 0.1
+  },
+  "render": {
+    "command": "npx remotion render src/index.ts Spike out/spike10.mp4 --browser-executable=/tmp/chromium --log=error",
+    "exit_code": 0,
+    "wall_seconds": 43.5,
+    "peak_memory_mb": 1723,
+    "cpu_cores": 1,
+    "render_seconds_per_video_second": 4.14
+  },
+  "checks": {
+    "size_is_1080x1920": true,
+    "fps_is_30": true,
+    "has_audio": true,
+    "length_is_about_right": true,
+    "sound_and_picture_within_one_frame": true,
+    "render_finished": true
+  },
+  "all_passed": true
+}

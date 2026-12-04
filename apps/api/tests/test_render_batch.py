@@ -223,6 +223,23 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(self.env.cancelled_jobs, [self.env.started[0]])
         self.assertEqual(len(self.env.started), 1)
 
+    def test_an_item_stopped_just_before_it_starts_stays_cancelled(self):
+        # The race the first real test run found: Stop lands after the driver read the item as
+        # queued but before it started the item. The item must stay cancelled and render nothing.
+        created = self.env.batches.create(self.env.ids[:1], "preview")
+        item = repo.get_batch(self.env.conn, created["id"])["items"][0]
+        self.env.batches.cancel(created["id"])
+        self.env.batches._run_item(repo.get_batch(self.env.conn, created["id"]), item,
+                                   self.env.start_job, lambda job_id: None, 0, lambda seconds: None)
+        self.assertEqual(self.env.statuses(created["id"]), ["cancelled"])
+        self.assertEqual(self.env.started, [])
+
+    def test_start_item_only_starts_a_queued_item(self):
+        created = self.env.batches.create(self.env.ids[:1], "preview")
+        self.assertTrue(repo.start_item(self.env.conn, created["id"], 1, "t1"))
+        self.assertFalse(repo.start_item(self.env.conn, created["id"], 1, "t2"))  # already running
+        self.assertEqual(self.env.statuses(created["id"]), ["running"])
+
     def test_an_item_that_never_started_cannot_hang_a_batch_whose_project_vanished_mid_run(self):
         created = self.env.batches.create(self.env.ids[:1], "preview")
         self.env.outcomes = ["hold"]

@@ -1,10 +1,14 @@
 import type {
-  AnalyzeResponse,
+  AnalyzeStart,
+  Job,
   LlmHealth,
   Project,
   ProjectInput,
   ProjectSummary,
+  StoryboardCheck,
+  StoryStats,
 } from "@/types/project";
+import type { SystemCheckReport } from "@/types/system";
 import type { Character, Scene } from "@/types/story";
 import type {
   AssetKind,
@@ -15,7 +19,6 @@ import type {
 } from "@/types/visual";
 import type { Batch, BatchInput, BatchSummary } from "@/types/batch";
 import type { Executor, GitHubCheck, QualityId, RenderJob, RenderOverview, RenderSettingsPatch } from "@/types/render";
-import type { CodespaceStatus, CodespaceStop } from "@/types/codespace";
 import type { ProjectFromTemplate, ProjectTemplate, UseTemplateInput } from "@/types/template";
 import type {
   Credits,
@@ -31,11 +34,14 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000
 
 export class ApiError extends Error {
   status: number;
+  /** The structured part of the error, when the API sent one (for example the reasons an approval is blocked). */
+  detail: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -52,6 +58,12 @@ function describeError(status: number, body: unknown): string {
       })
       .filter((message): message is string => message !== null);
     if (messages.length > 0) return messages.join(" ");
+  }
+  const message = (detail as { message?: unknown } | null)?.message;
+  if (typeof message === "string") return message;
+  // A bare gateway error has no body of ours: the API, or the proxy in front of it, did not answer.
+  if (status === 502 || status === 503 || status === 504) {
+    return `The API did not answer properly (status ${status}). The server may be down or restarting, or a proxy in front of it gave up waiting. Open System check to see what is missing, then try again.`;
   }
   return `The request failed with status ${status}.`;
 }
@@ -74,7 +86,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // The error response had no JSON body.
     }
-    throw new ApiError(response.status, describeError(response.status, body));
+    throw new ApiError(
+      response.status,
+      describeError(response.status, body),
+      (body as { detail?: unknown } | null)?.detail,
+    );
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -82,6 +98,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => request<LlmHealth>("/api/health"),
+  systemCheck: () => request<SystemCheckReport>("/api/system-check"),
   listProjects: () => request<ProjectSummary[]>("/api/projects"),
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   createProject: (input: ProjectInput) =>
@@ -90,7 +107,13 @@ export const api = {
     request<Project>(`/api/projects/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   deleteProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   analyzeStory: (id: string) =>
-    request<AnalyzeResponse>(`/api/projects/${id}/analyze-story`, { method: "POST" }),
+    request<AnalyzeStart>(`/api/projects/${id}/analyze-story`, { method: "POST" }),
+  getJob: (jobId: string) => request<Job>(`/api/generation-jobs/${jobId}`),
+  cancelJob: (jobId: string) => request<Job>(`/api/generation-jobs/${jobId}/cancel`, { method: "POST" }),
+  activeJobs: (projectId: string, kind?: string) =>
+    request<Job[]>(`/api/projects/${projectId}/generation-jobs${kind ? `?kind=${kind}` : ""}`),
+  vocabulary: () => request<Record<string, { id: string; label: string }[]>>("/api/vocabulary"),
+  storyStats: (id: string) => request<StoryStats>(`/api/projects/${id}/story-stats`),
   updateScene: (id: string, scene: Scene) =>
     request<Project>(`/api/projects/${id}/scenes/${scene.id}`, { method: "PUT", body: JSON.stringify(scene) }),
   updateCharacter: (id: string, character: Character) =>
@@ -98,8 +121,12 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(character),
     }),
-  approveStoryboard: (id: string) =>
-    request<Project>(`/api/projects/${id}/approve-storyboard`, { method: "POST" }),
+  storyboardCheck: (id: string) => request<StoryboardCheck>(`/api/projects/${id}/storyboard-check`),
+  approveStoryboard: (id: string, acceptProblems = false) =>
+    request<Project>(`/api/projects/${id}/approve-storyboard`, {
+      method: "POST",
+      body: JSON.stringify({ accept_problems: acceptProblems }),
+    }),
   listVoices: () => request<VoiceList>("/api/voices"),
   getVoiceState: (id: string) => request<VoiceState>(`/api/projects/${id}/voice`),
   generateVoice: (id: string, body: { scene_id?: string; force?: boolean } = {}) =>
@@ -155,11 +182,6 @@ export const api = {
     request<RenderJob>(`/api/projects/${id}/render`, { method: "POST", body: JSON.stringify({ quality, executor }) }),
   /** Asks GitHub whether the token can see the repository, the branch and the workflow. */
   checkGitHub: () => request<GitHubCheck>("/api/github/check", { method: "POST" }),
-  /** Whether the API runs in a Codespace, whether it can stop it, and what a stop would interrupt. */
-  codespaceStatus: () => request<CodespaceStatus>("/api/codespace"),
-  /** Stops the Codespace the API runs in. `force` stops it even though a render is running here. */
-  stopCodespace: (force = false) =>
-    request<CodespaceStop>("/api/codespace/stop", { method: "POST", body: JSON.stringify({ force }) }),
   getRenderJob: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}`),
   cancelRender: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}/cancel`, { method: "POST" }),
   retryRender: (jobId: string) => request<RenderJob>(`/api/render-jobs/${jobId}/retry`, { method: "POST" }),

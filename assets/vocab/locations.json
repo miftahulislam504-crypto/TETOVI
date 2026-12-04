@@ -1,0 +1,755 @@
+{
+  "kind": "locations",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "bedroom_window",
+      "label_en": "bedroom by the window",
+      "synonyms_en": [
+        "bedroom window",
+        "window seat",
+        "by the window",
+        "sitting at the window"
+      ],
+      "synonyms_bn": [
+        "জানালার পাশে",
+        "জানালার ধারে",
+        "জানালার কাছে",
+        "জানালার পাশের"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bedroom",
+      "label_en": "bedroom",
+      "synonyms_en": [
+        "bedroom",
+        "bed room",
+        "his room",
+        "her room"
+      ],
+      "synonyms_bn": [
+        "শোবার ঘর",
+        "শোবার ঘরে",
+        "বেডরুম",
+        "নিজের ঘর",
+        "নিজের ঘরে"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bedroom_desk",
+      "label_en": "bedroom desk",
+      "synonyms_en": [
+        "desk in the bedroom",
+        "writing desk",
+        "study desk"
+      ],
+      "synonyms_bn": [
+        "টেবিলের সামনে",
+        "লেখার টেবিল",
+        "ডেস্ক"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "study_room",
+      "label_en": "study room",
+      "synonyms_en": [
+        "study room",
+        "study",
+        "reading room"
+      ],
+      "synonyms_bn": [
+        "পড়ার ঘর",
+        "পড়ার রুম",
+        "স্টাডি রুম"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "living_room",
+      "label_en": "living room",
+      "synonyms_en": [
+        "living room",
+        "sitting room",
+        "drawing room",
+        "lounge"
+      ],
+      "synonyms_bn": [
+        "বসার ঘর",
+        "বৈঠকখানা",
+        "ড্রয়িং রুম",
+        "লিভিং রুম"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "kitchen",
+      "label_en": "kitchen",
+      "synonyms_en": [
+        "kitchen"
+      ],
+      "synonyms_bn": [
+        "রান্নাঘর",
+        "রান্নাঘরে",
+        "কিচেন"
+      ],
+      "tags": [
+        "indoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "classroom",
+      "label_en": "classroom",
+      "synonyms_en": [
+        "classroom",
+        "lecture room",
+        "class room"
+      ],
+      "synonyms_bn": [
+        "ক্লাসরুম",
+        "শ্রেণীকক্ষ",
+        "ক্লাস রুম",
+        "শ্রেণিকক্ষ"
+      ],
+      "tags": [
+        "indoor",
+        "school"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "school_ground",
+      "label_en": "school ground",
+      "synonyms_en": [
+        "school ground",
+        "playground",
+        "school yard",
+        "school field"
+      ],
+      "synonyms_bn": [
+        "স্কুলের মাঠ",
+        "খেলার মাঠ",
+        "মাঠে"
+      ],
+      "tags": [
+        "outdoor",
+        "school"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "university_campus",
+      "label_en": "university campus",
+      "synonyms_en": [
+        "university campus",
+        "campus",
+        "university"
+      ],
+      "synonyms_bn": [
+        "বিশ্ববিদ্যালয়",
+        "ক্যাম্পাস",
+        "ভার্সিটি",
+        "বিশ্ববিদ্যালয়ের ক্যাম্পাস"
+      ],
+      "tags": [
+        "outdoor",
+        "school"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "campus_gate",
+      "label_en": "campus gate",
+      "synonyms_en": [
+        "campus gate",
+        "university gate",
+        "school gate",
+        "main gate"
+      ],
+      "synonyms_bn": [
+        "ক্যাম্পাসের গেট",
+        "গেটের সামনে",
+        "ফটক",
+        "বিশ্ববিদ্যালয়ের গেট"
+      ],
+      "tags": [
+        "outdoor",
+        "school"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "office",
+      "label_en": "office",
+      "synonyms_en": [
+        "office",
+        "workplace",
+        "work desk"
+      ],
+      "synonyms_bn": [
+        "অফিস",
+        "অফিসে",
+        "কর্মস্থল",
+        "দপ্তর"
+      ],
+      "tags": [
+        "indoor",
+        "work"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "tea_stall",
+      "label_en": "tea stall",
+      "synonyms_en": [
+        "tea stall",
+        "tea shop",
+        "tea stand",
+        "roadside tea shop"
+      ],
+      "synonyms_bn": [
+        "চায়ের দোকান",
+        "চা-স্টল",
+        "চা স্টল",
+        "টং দোকান",
+        "টং"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "street_day",
+      "label_en": "street in daylight",
+      "synonyms_en": [
+        "street",
+        "road in daylight",
+        "street by day",
+        "city street"
+      ],
+      "synonyms_bn": [
+        "রাস্তা",
+        "রাস্তায়",
+        "পথে",
+        "দিনের রাস্তা"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "street_night",
+      "label_en": "street at night",
+      "synonyms_en": [
+        "street at night",
+        "night street",
+        "dark street"
+      ],
+      "synonyms_bn": [
+        "রাতের রাস্তা",
+        "রাতের পথ",
+        "অন্ধকার রাস্তা"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "rooftop",
+      "label_en": "rooftop",
+      "synonyms_en": [
+        "rooftop",
+        "roof",
+        "terrace"
+      ],
+      "synonyms_bn": [
+        "ছাদ",
+        "ছাদে",
+        "ছাদের উপর",
+        "ছাদের ওপর"
+      ],
+      "tags": [
+        "outdoor",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "park",
+      "label_en": "park",
+      "synonyms_en": [
+        "park",
+        "garden",
+        "public park"
+      ],
+      "synonyms_bn": [
+        "পার্ক",
+        "বাগান",
+        "উদ্যান"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "bus_stop",
+      "label_en": "bus stop",
+      "synonyms_en": [
+        "bus stop",
+        "bus stand",
+        "bus station"
+      ],
+      "synonyms_bn": [
+        "বাসস্টপ",
+        "বাস স্ট্যান্ড",
+        "বাস স্টপ",
+        "বাসস্ট্যান্ড"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bazaar",
+      "label_en": "bazaar",
+      "synonyms_en": [
+        "market",
+        "bazaar",
+        "marketplace",
+        "shopping street"
+      ],
+      "synonyms_bn": [
+        "বাজার",
+        "হাট",
+        "বাজারে",
+        "বাজারের"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "village_yard",
+      "label_en": "village yard",
+      "synonyms_en": [
+        "village yard",
+        "courtyard",
+        "yard of a village house"
+      ],
+      "synonyms_bn": [
+        "উঠান",
+        "উঠানে",
+        "গ্রামের উঠান",
+        "আঙিনা",
+        "বাড়ির উঠান"
+      ],
+      "tags": [
+        "outdoor",
+        "village",
+        "home"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "paddy_field",
+      "label_en": "paddy field",
+      "synonyms_en": [
+        "paddy field",
+        "rice field",
+        "crop field"
+      ],
+      "synonyms_bn": [
+        "ধানক্ষেত",
+        "ধানের ক্ষেত",
+        "ফসলের মাঠ",
+        "ধান ক্ষেত"
+      ],
+      "tags": [
+        "outdoor",
+        "village"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "river_ghat",
+      "label_en": "river ghat",
+      "synonyms_en": [
+        "river ghat",
+        "riverbank steps",
+        "ferry landing",
+        "ghat"
+      ],
+      "synonyms_bn": [
+        "নদীর ঘাট",
+        "ঘাট",
+        "ঘাটে",
+        "খেয়াঘাট"
+      ],
+      "tags": [
+        "outdoor",
+        "village",
+        "water"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "mosque_front",
+      "label_en": "front of a mosque",
+      "synonyms_en": [
+        "mosque",
+        "in front of the mosque",
+        "mosque courtyard"
+      ],
+      "synonyms_bn": [
+        "মসজিদ",
+        "মসজিদের সামনে",
+        "মসজিদের উঠান"
+      ],
+      "tags": [
+        "outdoor",
+        "religious"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hospital",
+      "label_en": "hospital",
+      "synonyms_en": [
+        "hospital",
+        "clinic",
+        "ward"
+      ],
+      "synonyms_bn": [
+        "হাসপাতাল",
+        "হাসপাতালে",
+        "ক্লিনিক"
+      ],
+      "tags": [
+        "indoor"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "library",
+      "label_en": "library",
+      "synonyms_en": [
+        "library",
+        "reading hall"
+      ],
+      "synonyms_bn": [
+        "লাইব্রেরি",
+        "গ্রন্থাগার",
+        "পাঠাগার",
+        "লাইব্রেরিতে",
+        "লাইব্রেরী"
+      ],
+      "tags": [
+        "indoor",
+        "school"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "cafe",
+      "label_en": "cafe",
+      "synonyms_en": [
+        "cafe",
+        "coffee shop",
+        "restaurant"
+      ],
+      "synonyms_bn": [
+        "ক্যাফে",
+        "ক্যাফেতে",
+        "কফি শপ",
+        "রেস্তোরাঁ"
+      ],
+      "tags": [
+        "indoor",
+        "town"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "stage",
+      "label_en": "stage",
+      "synonyms_en": [
+        "stage",
+        "auditorium stage",
+        "podium",
+        "platform with curtain"
+      ],
+      "synonyms_bn": [
+        "মঞ্চ",
+        "মঞ্চে",
+        "স্টেজ",
+        "মঞ্চের উপর"
+      ],
+      "tags": [
+        "indoor"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "city_skyline_night",
+      "label_en": "city skyline at night",
+      "synonyms_en": [
+        "city skyline",
+        "night city",
+        "skyline at night",
+        "city at night",
+        "sleeping city"
+      ],
+      "synonyms_bn": [
+        "রাতের শহর",
+        "শহরের আলো",
+        "শহর",
+        "শহরের স্কাইলাইন",
+        "নীরব শহর"
+      ],
+      "tags": [
+        "outdoor",
+        "town"
+      ],
+      "time_of_day_ok": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "forest",
+      "label_en": "forest",
+      "synonyms_en": [
+        "forest",
+        "jungle",
+        "woods"
+      ],
+      "synonyms_bn": [
+        "জঙ্গল",
+        "বন",
+        "বনে",
+        "অরণ্য"
+      ],
+      "tags": [
+        "outdoor",
+        "nature"
+      ],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "village",
+      "label_en": "village",
+      "synonyms_en": [
+        "village",
+        "village path",
+        "rural road"
+      ],
+      "synonyms_bn": [
+        "গ্রাম",
+        "গ্রামে",
+        "গ্রামের পথ",
+        "গাঁয়ে"
+      ],
+      "tags": [
+        "outdoor",
+        "village"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "river",
+      "label_en": "river",
+      "synonyms_en": [
+        "river",
+        "water",
+        "riverside"
+      ],
+      "synonyms_bn": [
+        "নদী",
+        "নদীতে",
+        "নদীর পাড়",
+        "নদীর পাড়ে"
+      ],
+      "tags": [
+        "outdoor",
+        "nature",
+        "water"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "field",
+      "label_en": "open field",
+      "synonyms_en": [
+        "open field",
+        "meadow",
+        "field"
+      ],
+      "synonyms_bn": [
+        "মাঠ",
+        "খোলা মাঠ",
+        "প্রান্তর"
+      ],
+      "tags": [
+        "outdoor",
+        "nature"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "road",
+      "label_en": "country road",
+      "synonyms_en": [
+        "country road",
+        "highway",
+        "long road",
+        "path"
+      ],
+      "synonyms_bn": [
+        "মেঠো পথ",
+        "হাইওয়ে",
+        "সড়ক",
+        "পথ"
+      ],
+      "tags": [
+        "outdoor"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sea",
+      "label_en": "sea",
+      "synonyms_en": [
+        "sea",
+        "beach",
+        "seashore",
+        "ocean"
+      ],
+      "synonyms_bn": [
+        "সাগর",
+        "সমুদ্র",
+        "সমুদ্রসৈকত",
+        "সৈকত"
+      ],
+      "tags": [
+        "outdoor",
+        "nature",
+        "water"
+      ],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "mountain",
+      "label_en": "mountain",
+      "synonyms_en": [
+        "mountain",
+        "hill",
+        "hilltop"
+      ],
+      "synonyms_bn": [
+        "পাহাড়",
+        "পাহাড়ের চূড়া",
+        "পর্বত"
+      ],
+      "tags": [
+        "outdoor",
+        "nature"
+      ],
+      "time_of_day_ok": []
+    }
+  ]
+}

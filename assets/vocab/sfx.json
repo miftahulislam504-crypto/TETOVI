@@ -1,0 +1,173 @@
+{
+  "kind": "sfx",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "night_ambience",
+      "label_en": "quiet night ambience",
+      "synonyms_en": [
+        "night",
+        "crickets",
+        "quiet night"
+      ],
+      "synonyms_bn": [
+        "রাতের নীরবতা",
+        "ঝিঁঝি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "distant_traffic",
+      "label_en": "distant traffic",
+      "synonyms_en": [
+        "traffic",
+        "city noise",
+        "cars far away"
+      ],
+      "synonyms_bn": [
+        "দূরের গাড়ির শব্দ",
+        "শহরের শব্দ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "clock_tick",
+      "label_en": "clock ticking",
+      "synonyms_en": [
+        "clock ticking",
+        "tick tock"
+      ],
+      "synonyms_bn": [
+        "ঘড়ির টিকটিক"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "door",
+      "label_en": "door opening or closing",
+      "synonyms_en": [
+        "door",
+        "knock"
+      ],
+      "synonyms_bn": [
+        "দরজা খোলার শব্দ",
+        "দরজায় টোকা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "footsteps",
+      "label_en": "footsteps",
+      "synonyms_en": [
+        "footsteps",
+        "walking steps"
+      ],
+      "synonyms_bn": [
+        "পায়ের শব্দ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "phone_buzz",
+      "label_en": "phone buzzing",
+      "synonyms_en": [
+        "phone buzz",
+        "notification"
+      ],
+      "synonyms_bn": [
+        "ফোনের কম্পন",
+        "ফোন বাজছে"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "keyboard",
+      "label_en": "keyboard typing",
+      "synonyms_en": [
+        "keyboard",
+        "typing sound"
+      ],
+      "synonyms_bn": [
+        "কিবোর্ডের শব্দ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "crowd_murmur",
+      "label_en": "crowd murmur",
+      "synonyms_en": [
+        "crowd murmur",
+        "people talking"
+      ],
+      "synonyms_bn": [
+        "ভিড়ের গুঞ্জন",
+        "গুঞ্জন"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "crowd_laugh",
+      "label_en": "crowd laughing",
+      "synonyms_en": [
+        "laughter",
+        "people laughing"
+      ],
+      "synonyms_bn": [
+        "হাসির শব্দ",
+        "হাসাহাসি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "wind",
+      "label_en": "wind",
+      "synonyms_en": [
+        "wind",
+        "breeze"
+      ],
+      "synonyms_bn": [
+        "বাতাসের শব্দ",
+        "বাতাস"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "rain",
+      "label_en": "rain",
+      "synonyms_en": [
+        "rain",
+        "rainfall"
+      ],
+      "synonyms_bn": [
+        "বৃষ্টির শব্দ",
+        "বৃষ্টি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "whoosh",
+      "label_en": "whoosh transition",
+      "synonyms_en": [
+        "whoosh",
+        "swoosh"
+      ],
+      "synonyms_bn": [
+        "হুশ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

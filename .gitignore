@@ -14,6 +14,7 @@ assets/music/*
 !assets/music/README.md
 storage/benchmarks/*
 storage/tts_cache/*
+storage/llm_cache/*
 models/*
 !models/.gitkeep
 !models/voices.json
@@ -21,3 +22,5 @@ models/*
 !storage/**/.gitkeep
 .pytest_cache/
 *.egg-info/
+*.tsbuildinfo
+next-env.d.ts

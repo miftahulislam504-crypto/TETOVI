@@ -65,6 +65,22 @@ class RenderRepositoryTests(unittest.TestCase):
         repo.finish(self.conn, job["id"], "cancelled")
         self.assertFalse(repo.request_cancel(self.conn, job["id"]))
 
+    def test_stop_cannot_cancel_a_job_a_worker_has_already_started(self):
+        # The race the first real test run found: a worker started the job just after Stop read it
+        # as queued. Stop must then leave it running (its worker stops it), not report it cancelled.
+        job = self.new_job()
+        self.assertTrue(repo.mark_running(self.conn, job["id"]))
+        self.assertFalse(repo.cancel_queued(self.conn, job["id"], "Stopped before it started."))
+        self.assertEqual(repo.get_job(self.conn, job["id"])["status"], "running")
+
+    def test_a_queued_job_is_cancelled_and_then_a_worker_cannot_start_it(self):
+        job = self.new_job()
+        self.assertTrue(repo.cancel_queued(self.conn, job["id"], "Stopped before it started."))
+        stopped = repo.get_job(self.conn, job["id"])
+        self.assertEqual((stopped["status"], stopped["error"]), ("cancelled", "Stopped before it started."))
+        self.assertFalse(repo.mark_running(self.conn, job["id"]))
+        self.assertEqual(repo.get_job(self.conn, job["id"])["status"], "cancelled")
+
     def test_a_restart_fails_unfinished_jobs_and_leaves_finished_ones(self):
         queued, finished = self.new_job(), self.new_job()
         repo.finish(self.conn, finished["id"], "succeeded")

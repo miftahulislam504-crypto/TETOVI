@@ -1,0 +1,100 @@
+{
+  "kind": "music_moods",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "none",
+      "label_en": "no music",
+      "synonyms_en": [
+        "none",
+        "silence"
+      ],
+      "synonyms_bn": [
+        "নীরব"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "reflective",
+      "label_en": "reflective",
+      "synonyms_en": [
+        "reflective",
+        "thoughtful",
+        "quiet"
+      ],
+      "synonyms_bn": [
+        "চিন্তাশীল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tense",
+      "label_en": "tense",
+      "synonyms_en": [
+        "tense",
+        "suspense"
+      ],
+      "synonyms_bn": [
+        "উত্তেজনাপূর্ণ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hopeful",
+      "label_en": "hopeful",
+      "synonyms_en": [
+        "hopeful",
+        "gentle"
+      ],
+      "synonyms_bn": [
+        "আশাবাদী"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "uplifting",
+      "label_en": "uplifting",
+      "synonyms_en": [
+        "uplifting",
+        "joyful",
+        "triumphant"
+      ],
+      "synonyms_bn": [
+        "উদ্দীপক"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sad",
+      "label_en": "sad",
+      "synonyms_en": [
+        "sad",
+        "melancholy"
+      ],
+      "synonyms_bn": [
+        "বিষণ্ণ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "calm",
+      "label_en": "calm",
+      "synonyms_en": [
+        "calm",
+        "peaceful"
+      ],
+      "synonyms_bn": [
+        "শান্ত"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

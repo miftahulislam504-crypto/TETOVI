@@ -1,0 +1,617 @@
+{
+  "kind": "props",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "window_frame",
+      "label_en": "window",
+      "synonyms_en": [
+        "window",
+        "window frame"
+      ],
+      "synonyms_bn": [
+        "জানালা",
+        "জানালার"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bed",
+      "label_en": "bed",
+      "synonyms_en": [
+        "bed"
+      ],
+      "synonyms_bn": [
+        "বিছানা",
+        "খাট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "desk",
+      "label_en": "desk",
+      "synonyms_en": [
+        "desk",
+        "study table"
+      ],
+      "synonyms_bn": [
+        "ডেস্ক",
+        "পড়ার টেবিল",
+        "লেখার টেবিল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "table",
+      "label_en": "table",
+      "synonyms_en": [
+        "table"
+      ],
+      "synonyms_bn": [
+        "টেবিল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "chair",
+      "label_en": "chair",
+      "synonyms_en": [
+        "chair",
+        "stool"
+      ],
+      "synonyms_bn": [
+        "চেয়ার",
+        "মোড়া"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "curtain",
+      "label_en": "curtain",
+      "synonyms_en": [
+        "curtain"
+      ],
+      "synonyms_bn": [
+        "পর্দা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "lamp",
+      "label_en": "lamp",
+      "synonyms_en": [
+        "lamp",
+        "table lamp",
+        "light"
+      ],
+      "synonyms_bn": [
+        "ল্যাম্প",
+        "বাতি",
+        "টেবিল ল্যাম্প"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "wall_clock",
+      "label_en": "wall clock",
+      "synonyms_en": [
+        "wall clock",
+        "clock",
+        "watch face"
+      ],
+      "synonyms_bn": [
+        "দেয়ালঘড়ি",
+        "ঘড়ি",
+        "দেওয়াল ঘড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "mirror",
+      "label_en": "mirror",
+      "synonyms_en": [
+        "mirror"
+      ],
+      "synonyms_bn": [
+        "আয়না",
+        "আরশি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bookshelf",
+      "label_en": "bookshelf",
+      "synonyms_en": [
+        "bookshelf",
+        "bookcase",
+        "shelf of books"
+      ],
+      "synonyms_bn": [
+        "বইয়ের তাক",
+        "বইয়ের শেলফ",
+        "তাক",
+        "আলমারি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "laptop",
+      "label_en": "laptop",
+      "synonyms_en": [
+        "laptop",
+        "computer"
+      ],
+      "synonyms_bn": [
+        "ল্যাপটপ",
+        "কম্পিউটার"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "book",
+      "label_en": "book",
+      "synonyms_en": [
+        "book",
+        "open book",
+        "books"
+      ],
+      "synonyms_bn": [
+        "বই",
+        "বইপত্র",
+        "গ্রন্থ",
+        "কিতাব"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "notebook",
+      "label_en": "notebook",
+      "synonyms_en": [
+        "notebook",
+        "diary",
+        "exercise book",
+        "paper"
+      ],
+      "synonyms_bn": [
+        "খাতা",
+        "ডায়েরি",
+        "নোটবুক",
+        "কাগজ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "pen",
+      "label_en": "pen",
+      "synonyms_en": [
+        "pen",
+        "pencil"
+      ],
+      "synonyms_bn": [
+        "কলম",
+        "পেন্সিল"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "certificate",
+      "label_en": "certificate",
+      "synonyms_en": [
+        "certificate",
+        "degree",
+        "diploma"
+      ],
+      "synonyms_bn": [
+        "সার্টিফিকেট",
+        "সনদ",
+        "ডিগ্রি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "backpack",
+      "label_en": "backpack",
+      "synonyms_en": [
+        "backpack",
+        "school bag",
+        "bag"
+      ],
+      "synonyms_bn": [
+        "ব্যাগ",
+        "ব্যাকপ্যাক",
+        "স্কুলব্যাগ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "phone",
+      "label_en": "phone",
+      "synonyms_en": [
+        "phone",
+        "mobile",
+        "smartphone"
+      ],
+      "synonyms_bn": [
+        "ফোন",
+        "মোবাইল",
+        "মোবাইল ফোন",
+        "স্মার্টফোন"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tea_cup",
+      "label_en": "tea cup",
+      "synonyms_en": [
+        "tea cup",
+        "cup of tea",
+        "cup",
+        "tea"
+      ],
+      "synonyms_bn": [
+        "চায়ের কাপ",
+        "কাপ",
+        "চা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bench",
+      "label_en": "bench",
+      "synonyms_en": [
+        "bench"
+      ],
+      "synonyms_bn": [
+        "বেঞ্চ",
+        "বসার বেঞ্চ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "suitcase",
+      "label_en": "suitcase",
+      "synonyms_en": [
+        "suitcase",
+        "luggage"
+      ],
+      "synonyms_bn": [
+        "সুটকেস",
+        "বাক্স",
+        "লাগেজ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "bus",
+      "label_en": "bus",
+      "synonyms_en": [
+        "bus"
+      ],
+      "synonyms_bn": [
+        "বাস"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "rickshaw",
+      "label_en": "rickshaw",
+      "synonyms_en": [
+        "rickshaw"
+      ],
+      "synonyms_bn": [
+        "রিকশা",
+        "রিক্সা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "cng",
+      "label_en": "CNG auto-rickshaw",
+      "synonyms_en": [
+        "cng",
+        "auto rickshaw",
+        "tuk tuk"
+      ],
+      "synonyms_bn": [
+        "সিএনজি",
+        "অটোরিকশা",
+        "অটো"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "lamp_post",
+      "label_en": "street lamp",
+      "synonyms_en": [
+        "street lamp",
+        "lamp post",
+        "street light"
+      ],
+      "synonyms_bn": [
+        "ল্যাম্পপোস্ট",
+        "রাস্তার বাতি",
+        "স্ট্রিট লাইট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "signboard",
+      "label_en": "signboard",
+      "synonyms_en": [
+        "signboard",
+        "sign",
+        "board",
+        "banner"
+      ],
+      "synonyms_bn": [
+        "সাইনবোর্ড",
+        "বোর্ড",
+        "ব্যানার"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "tree",
+      "label_en": "tree",
+      "synonyms_en": [
+        "tree",
+        "trees"
+      ],
+      "synonyms_bn": [
+        "গাছ",
+        "গাছপালা",
+        "বৃক্ষ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "flowers",
+      "label_en": "flowers",
+      "synonyms_en": [
+        "flowers",
+        "flower"
+      ],
+      "synonyms_bn": [
+        "ফুল",
+        "ফুলের"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "rock",
+      "label_en": "rock",
+      "synonyms_en": [
+        "rock",
+        "stone"
+      ],
+      "synonyms_bn": [
+        "পাথর",
+        "শিলা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "moon",
+      "label_en": "moon",
+      "synonyms_en": [
+        "moon",
+        "full moon"
+      ],
+      "synonyms_bn": [
+        "চাঁদ",
+        "চন্দ্র",
+        "পূর্ণিমার চাঁদ"
+      ],
+      "tags": [],
+      "time_of_day_ok": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "sun",
+      "label_en": "sun",
+      "synonyms_en": [
+        "sun",
+        "sunlight"
+      ],
+      "synonyms_bn": [
+        "সূর্য",
+        "সূর্যের",
+        "রোদ"
+      ],
+      "tags": [],
+      "time_of_day_ok": [
+        "dawn",
+        "morning",
+        "afternoon",
+        "evening"
+      ]
+    },
+    {
+      "id": "clouds",
+      "label_en": "clouds",
+      "synonyms_en": [
+        "clouds",
+        "cloudy sky"
+      ],
+      "synonyms_bn": [
+        "মেঘ",
+        "আকাশে মেঘ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "stars",
+      "label_en": "stars",
+      "synonyms_en": [
+        "stars",
+        "starry sky",
+        "night sky"
+      ],
+      "synonyms_bn": [
+        "তারা",
+        "তারার",
+        "আকাশ"
+      ],
+      "tags": [],
+      "time_of_day_ok": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "hut",
+      "label_en": "hut",
+      "synonyms_en": [
+        "hut",
+        "village house",
+        "cottage"
+      ],
+      "synonyms_bn": [
+        "কুঁড়েঘর",
+        "কুটির",
+        "মাটির ঘর",
+        "ঘর"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "lantern",
+      "label_en": "lantern",
+      "synonyms_en": [
+        "lantern",
+        "oil lamp"
+      ],
+      "synonyms_bn": [
+        "লণ্ঠন",
+        "হারিকেন",
+        "কুপি"
+      ],
+      "tags": [],
+      "time_of_day_ok": [
+        "evening",
+        "night"
+      ]
+    },
+    {
+      "id": "boat",
+      "label_en": "boat",
+      "synonyms_en": [
+        "boat",
+        "small boat"
+      ],
+      "synonyms_bn": [
+        "নৌকা",
+        "নৌকায়",
+        "ডিঙি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "fence",
+      "label_en": "fence",
+      "synonyms_en": [
+        "fence"
+      ],
+      "synonyms_bn": [
+        "বেড়া",
+        "বেড়ার"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "campfire",
+      "label_en": "campfire",
+      "synonyms_en": [
+        "campfire",
+        "bonfire"
+      ],
+      "synonyms_bn": [
+        "আগুন",
+        "আগুনের কুণ্ড",
+        "অগ্নিকুণ্ড"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "chalkboard",
+      "label_en": "chalkboard",
+      "synonyms_en": [
+        "chalkboard",
+        "blackboard",
+        "whiteboard"
+      ],
+      "synonyms_bn": [
+        "ব্ল্যাকবোর্ড",
+        "চকবোর্ড",
+        "বোর্ডে",
+        "বোর্ড"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "door",
+      "label_en": "door",
+      "synonyms_en": [
+        "door",
+        "doorway"
+      ],
+      "synonyms_bn": [
+        "দরজা",
+        "দরজার"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "sofa",
+      "label_en": "sofa",
+      "synonyms_en": [
+        "sofa",
+        "couch"
+      ],
+      "synonyms_bn": [
+        "সোফা",
+        "কাউচ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

@@ -98,21 +98,28 @@ def set_status(conn, project_id: str, status: str) -> None:
     conn.commit()
 
 
-def create_job(conn, project_id: str, kind: str) -> dict:
+ACTIVE_JOB_STATUSES = ("queued", "running")
+
+
+def create_job(conn, project_id: str, kind: str, status: str = "running") -> dict:
     job_id = _new_id()
     conn.execute(
         "INSERT INTO generation_jobs (id, project_id, kind, status, attempts, created_at) "
-        "VALUES (?, ?, ?, 'running', 0, ?)",
-        (job_id, project_id, kind, _now()),
+        "VALUES (?, ?, ?, ?, 0, ?)",
+        (job_id, project_id, kind, status, _now()),
     )
     conn.commit()
     return get_job(conn, job_id)
 
 
-def finish_job(conn, job_id: str, *, status: str, attempts: int, error: Optional[str] = None) -> dict:
+def finish_job(conn, job_id: str, *, status: str, attempts: int, error: Optional[str] = None,
+               warnings: Optional[list] = None, message: Optional[str] = None) -> dict:
     conn.execute(
-        "UPDATE generation_jobs SET status = ?, attempts = ?, error = ?, finished_at = ? WHERE id = ?",
-        (status, attempts, error, _now(), job_id),
+        "UPDATE generation_jobs SET status = ?, attempts = ?, error = ?, finished_at = ?, "
+        "stage = ?, progress = CASE WHEN ? = 'succeeded' THEN 1 ELSE progress END, "
+        "message = COALESCE(?, message), warnings_json = COALESCE(?, warnings_json) WHERE id = ?",
+        (status, attempts, error, _now(), status, status, message,
+         json.dumps(warnings, ensure_ascii=False) if warnings is not None else None, job_id),
     )
     conn.commit()
     return get_job(conn, job_id)
@@ -120,4 +127,74 @@ def finish_job(conn, job_id: str, *, status: str, attempts: int, error: Optional
 
 def get_job(conn, job_id: str) -> Optional[dict]:
     row = conn.execute("SELECT * FROM generation_jobs WHERE id = ?", (job_id,)).fetchone()
-    return dict(row) if row else None
+    if row is None:
+        return None
+    job = dict(row)
+    raw = job.pop("warnings_json", None)
+    job["warnings"] = json.loads(raw) if raw else []
+    job["cancel_requested"] = bool(job["cancel_requested"])
+    return job
+
+
+def claim_job(conn, job_id: str) -> bool:
+    """Queued to running. False when the job is no longer queued (it was cancelled while it waited)."""
+    cursor = conn.execute(
+        "UPDATE generation_jobs SET status = 'running', stage = 'reading' WHERE id = ? AND status = 'queued'",
+        (job_id,))
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def update_job(conn, job_id: str, *, stage: Optional[str] = None, progress: Optional[float] = None,
+               message: Optional[str] = None, attempts: Optional[int] = None) -> None:
+    """Report how far a running job has got. Does nothing once the job has finished."""
+    conn.execute(
+        "UPDATE generation_jobs SET stage = COALESCE(?, stage), progress = COALESCE(?, progress), "
+        "message = COALESCE(?, message), attempts = COALESCE(?, attempts) "
+        "WHERE id = ? AND status IN ('queued', 'running')",
+        (stage, None if progress is None else max(0.0, min(1.0, progress)), message, attempts, job_id),
+    )
+    conn.commit()
+
+
+def active_jobs(conn, project_id: str, kind: Optional[str] = None) -> list:
+    query = "SELECT id FROM generation_jobs WHERE project_id = ? AND status IN ('queued', 'running')"
+    params: list = [project_id]
+    if kind:
+        query += " AND kind = ?"
+        params.append(kind)
+    rows = conn.execute(query + " ORDER BY created_at DESC, rowid DESC", params).fetchall()
+    return [get_job(conn, row["id"]) for row in rows]
+
+
+def request_job_cancel(conn, job_id: str) -> bool:
+    cursor = conn.execute(
+        "UPDATE generation_jobs SET cancel_requested = 1 WHERE id = ? AND status IN ('queued', 'running')",
+        (job_id,))
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def job_cancel_requested(conn, job_id: str) -> bool:
+    row = conn.execute("SELECT cancel_requested FROM generation_jobs WHERE id = ?", (job_id,)).fetchone()
+    return bool(row and row["cancel_requested"])
+
+
+def cancel_queued_job(conn, job_id: str, message: str) -> bool:
+    """Cancel a job that has not started. The check is in the update itself, so a worker that
+    claimed the job a moment ago keeps it and stops it at its next check."""
+    cursor = conn.execute(
+        "UPDATE generation_jobs SET status = 'cancelled', stage = 'cancelled', message = ?, finished_at = ? "
+        "WHERE id = ? AND status = 'queued'", (message, _now(), job_id))
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def interrupt_jobs(conn) -> int:
+    """After a restart no job is running any more: what was unfinished is marked failed."""
+    cursor = conn.execute(
+        "UPDATE generation_jobs SET status = 'failed', stage = 'failed', finished_at = ?, "
+        "error = 'The API restarted while this was running. Start it again.' "
+        "WHERE status IN ('queued', 'running')", (_now(),))
+    conn.commit()
+    return cursor.rowcount

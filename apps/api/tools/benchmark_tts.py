@@ -9,6 +9,8 @@ naturalness cannot be measured by a program, so a native speaker must listen and
 the scores. Only then set "verified": true for the voice in models/voices.json.
 """
 import argparse
+import resource
+import sys
 import time
 from pathlib import Path
 from typing import List, Optional
@@ -42,11 +44,46 @@ SENTENCES = {
 }
 
 
-def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path) -> Path:
+# The "golden" set: the kinds of line the Golden Story needs read well, for the voice bake-off (Phase 9.9). They are
+# sample lines taken from the update plan, not the story's exact words: a question, a dialogue exchange, a stack of
+# short questions, a digit ("২টা", which text preparation must turn into words), English words inside Bengali, and
+# a long narration sentence. Replace them with lines from the real stories when those are fixed.
+GOLDEN = {
+    "bn": [
+        ("dialogue question", "তুই এত চিন্তা করিস কেন?"),
+        ("dialogue reply", "সবাই একই পথে হাঁটলে নতুন রাস্তা কে বানাবে?"),
+        ("stacked questions", "মানুষ কী বলবে? সমাজ কী ভাববে? পরিবার? অন্যরা?"),
+        ("digit in text", "রাত ২টা। শহর নীরব, কিন্তু মাথায় হাজারো চিন্তা।"),
+        ("english words", "My Life, My Rules মানে দায়িত্ব।"),
+        ("narration", "জানালার পাশে বসে সে আকাশের দিকে তাকিয়ে ভাবছিল, জীবনে সে আসলে কী চায়?"),
+    ],
+    "en": [],
+}
+CASE_SETS = {"basic": SENTENCES, "golden": GOLDEN}
+
+
+def _model_size(spec) -> str:
+    """The size of the voice's model file on disk, when `model` is a file."""
+    path = Path(spec.model) if spec.model else None
+    if path is not None and path.is_file():
+        return f" ({path.stat().st_size / 1024 / 1024:.0f} MB on disk)"
+    return ""
+
+
+def _peak_memory_mb() -> float:
+    """The most memory this process has used so far. Run one voice per process so the number is that voice's."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / 1024 / 1024 if sys.platform == "darwin" else peak / 1024  # bytes on macOS, kilobytes on Linux
+
+
+def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path, case_set: str = "basic") -> Path:
     """Synthesize every test sentence for `voice_id`; return the path of the report."""
     spec = registry.get(voice_id)
     if spec is None:
         raise SystemExit(f"Unknown voice '{voice_id}'.")
+    cases = CASE_SETS[case_set].get(spec.language) or []
+    if not cases:
+        raise SystemExit(f"The '{case_set}' set has no lines for language '{spec.language}'.")
     engine = registry.engine(voice_id)
     status = engine.health()
     if not status.available:
@@ -56,13 +93,14 @@ def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path) -> Path
     lines: List[str] = [
         f"# TTS benchmark: {spec.label}", "",
         f"- Voice id: `{spec.id}`", f"- Engine: {spec.engine}", f"- Language: {spec.language}",
-        f"- Model: `{spec.model or 'none'}`", f"- License note: {spec.license or 'not recorded'}", "",
+        f"- Model: `{spec.model or 'none'}`{_model_size(spec)}", f"- License note: {spec.license or 'not recorded'}",
+        f"- Test set: {case_set}", "",
         "Speed is measured. Pronunciation and naturalness (1 poor to 5 excellent) are scored by a "
         "native speaker who listens to each file.", "",
         "| # | Case | Characters | Audio (s) | Time (s) | Real-time factor | Pronunciation | Naturalness | Notes |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for number, (label, text) in enumerate(SENTENCES[spec.language], start=1):
+    for number, (label, text) in enumerate(cases, start=1):
         started = time.perf_counter()
         try:
             wav = engine.synthesize(text)
@@ -74,7 +112,8 @@ def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path) -> Path
         (out_dir / f"{number:02d}-{label.replace(' ', '-')}.wav").write_bytes(wav)
         factor = elapsed / duration if duration else float("inf")
         lines.append(f"| {number} | {label} | {len(text)} | {duration:.2f} | {elapsed:.2f} | {factor:.2f} | | | |")
-    lines += ["", "A real-time factor below 1 means the voice is generated faster than it plays.", "",
+    lines += ["", f"- Peak memory of this process: {_peak_memory_mb():.0f} MB (includes loading the voice)", "",
+              "A real-time factor below 1 means the voice is generated faster than it plays.", "",
               "Decision (fill in after listening): accept / reject", "",
               "Reviewer and date:", ""]
     report = out_dir / "report.md"
@@ -87,11 +126,14 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser.add_argument("--voice", required=True, help="voice id from models/voices.json")
     parser.add_argument("--voices-config", default=str(ROOT_DIR / "models" / "voices.json"))
     parser.add_argument("--piper-binary", default="piper")
-    parser.add_argument("--out", help="output folder (default: storage/benchmarks/<voice>)")
+    parser.add_argument("--out", help="output folder (default: storage/benchmarks/<voice>[-golden])")
+    parser.add_argument("--set", dest="case_set", choices=sorted(CASE_SETS), default="basic",
+                        help="basic: general test sentences; golden: the lines the Golden Story needs (voice bake-off)")
     args = parser.parse_args(argv)
     registry = VoiceRegistry(load_voice_specs(Path(args.voices_config)), piper_binary=args.piper_binary)
-    out_dir = Path(args.out) if args.out else ROOT_DIR / "storage" / "benchmarks" / args.voice
-    print(f"Report written to {run_benchmark(registry, args.voice, out_dir)}")
+    suffix = "" if args.case_set == "basic" else f"-{args.case_set}"
+    out_dir = Path(args.out) if args.out else ROOT_DIR / "storage" / "benchmarks" / f"{args.voice}{suffix}"
+    print(f"Report written to {run_benchmark(registry, args.voice, out_dir, args.case_set)}")
 
 
 if __name__ == "__main__":

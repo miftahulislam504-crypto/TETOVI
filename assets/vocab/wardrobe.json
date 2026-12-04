@@ -1,0 +1,195 @@
+{
+  "kind": "wardrobe",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "tshirt_jeans",
+      "label_en": "t-shirt and trousers",
+      "synonyms_en": [
+        "t-shirt",
+        "casual",
+        "jeans",
+        "casual clothes"
+      ],
+      "synonyms_bn": [
+        "টি-শার্ট",
+        "জিন্স"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "shirt_trousers",
+      "label_en": "shirt and trousers",
+      "synonyms_en": [
+        "shirt",
+        "formal shirt",
+        "office clothes"
+      ],
+      "synonyms_bn": [
+        "শার্ট",
+        "প্যান্ট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "panjabi_pajama",
+      "label_en": "panjabi and pajama",
+      "synonyms_en": [
+        "panjabi",
+        "kurta"
+      ],
+      "synonyms_bn": [
+        "পাঞ্জাবি",
+        "পায়জামা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "school_uniform",
+      "label_en": "school uniform with shorts",
+      "synonyms_en": [
+        "school uniform",
+        "uniform"
+      ],
+      "synonyms_bn": [
+        "স্কুল ড্রেস",
+        "ইউনিফর্ম"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "saree",
+      "label_en": "saree",
+      "synonyms_en": [
+        "saree",
+        "sari"
+      ],
+      "synonyms_bn": [
+        "শাড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "salwar_kameez",
+      "label_en": "salwar kameez, long dress",
+      "synonyms_en": [
+        "salwar kameez",
+        "long dress"
+      ],
+      "synonyms_bn": [
+        "সালোয়ার কামিজ",
+        "কামিজ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hijab_abaya",
+      "label_en": "long dress with a hijab",
+      "synonyms_en": [
+        "hijab",
+        "abaya",
+        "burqa"
+      ],
+      "synonyms_bn": [
+        "হিজাব",
+        "বোরকা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "thobe_jubba",
+      "label_en": "long robe (jubba)",
+      "synonyms_en": [
+        "thobe",
+        "jubba",
+        "robe"
+      ],
+      "synonyms_bn": [
+        "জুব্বা",
+        "থোব"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "lungi_shirt",
+      "label_en": "lungi and shirt",
+      "synonyms_en": [
+        "lungi",
+        "dhoti"
+      ],
+      "synonyms_bn": [
+        "লুঙ্গি",
+        "ধুতি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "frock",
+      "label_en": "frock, a girl's dress",
+      "synonyms_en": [
+        "frock",
+        "dress",
+        "skirt"
+      ],
+      "synonyms_bn": [
+        "ফ্রক",
+        "স্কার্ট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "suit",
+      "label_en": "suit and trousers",
+      "synonyms_en": [
+        "suit",
+        "blazer"
+      ],
+      "synonyms_bn": [
+        "স্যুট",
+        "কোট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "nightwear",
+      "label_en": "night t-shirt and trousers",
+      "synonyms_en": [
+        "nightwear",
+        "pajamas",
+        "night clothes"
+      ],
+      "synonyms_bn": [
+        "রাতের পোশাক",
+        "নাইট ড্রেস"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "shorts_tshirt",
+      "label_en": "t-shirt and shorts",
+      "synonyms_en": [
+        "shorts",
+        "half pant",
+        "sportswear"
+      ],
+      "synonyms_bn": [
+        "হাফপ্যান্ট"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

@@ -47,15 +47,54 @@ class JobOut(BaseModel):
     id: str
     project_id: str
     kind: str
+    # queued, running, succeeded, failed or cancelled
     status: str
     attempts: int
     error: Optional[str] = None
     created_at: str
     finished_at: Optional[str] = None
-
-
-class AnalyzeStoryResponse(BaseModel):
-    storyboard: Story
-    job: JobOut
+    # How far a background job has got, for the page to show.
+    stage: str = ""
+    progress: float = 0.0
+    message: str = ""
+    cancel_requested: bool = False
     # Problems the model did not fix after retrying; the user can correct them in the editor.
     warnings: List[str] = Field(default_factory=list)
+
+
+class AnalyzeStartResponse(BaseModel):
+    """The analysis runs in the background; poll GET /generation-jobs/{job_id}."""
+
+    job_id: str
+    job: JobOut
+
+
+class StoryStatsOut(BaseModel):
+    paragraphs: int
+    characters: int
+    # A rough length when read aloud. It is an estimate; the real length comes from the voice.
+    estimated_seconds: int
+    title: Optional[str] = None
+    removed: List[str] = Field(default_factory=list)
+    # Phase 10: what the story engine reads from the text before any model is asked.
+    mode: str = "prose"                      # "script" when lines start with a name and a colon
+    speakers: List[str] = Field(default_factory=list)
+    beats: int = 0                           # sentences and spoken lines
+    natural_seconds: int = 0                 # at a natural pace; the length the storyboard will have
+    min_scenes: int = 0                      # the fewest scenes the approve gate accepts
+    direction_problems: List[str] = Field(default_factory=list)  # [..] directions that are not understood
+
+
+class StoryboardCheckOut(BaseModel):
+    """Whether the storyboard may be approved, and if not, why."""
+
+    ok: bool
+    problems: List[str] = Field(default_factory=list)
+
+
+class ApproveBody(BaseModel):
+    """`accept_problems` approves a storyboard that still has problems, knowing what they are."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accept_problems: bool = False

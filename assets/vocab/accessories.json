@@ -1,0 +1,145 @@
+{
+  "kind": "accessories",
+  "version": 1,
+  "note": "Closed vocabulary seed (update plan v2, Appendix C). The story engine may only choose ids from this file. Phase 11 adds the art for each id; add a new id here when a new asset is drawn.",
+  "entries": [
+    {
+      "id": "none",
+      "label_en": "none",
+      "synonyms_en": [
+        "none",
+        "nothing"
+      ],
+      "synonyms_bn": [],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "glasses",
+      "label_en": "glasses",
+      "synonyms_en": [
+        "glasses",
+        "spectacles"
+      ],
+      "synonyms_bn": [
+        "চশমা"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "beard",
+      "label_en": "a beard",
+      "synonyms_en": [
+        "beard"
+      ],
+      "synonyms_bn": [
+        "দাড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "moustache",
+      "label_en": "a moustache",
+      "synonyms_en": [
+        "moustache",
+        "mustache"
+      ],
+      "synonyms_bn": [
+        "গোঁফ"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "cap",
+      "label_en": "a cap",
+      "synonyms_en": [
+        "cap"
+      ],
+      "synonyms_bn": [
+        "টুপি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "hat",
+      "label_en": "a hat",
+      "synonyms_en": [
+        "hat"
+      ],
+      "synonyms_bn": [],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "turban",
+      "label_en": "a turban",
+      "synonyms_en": [
+        "turban"
+      ],
+      "synonyms_bn": [
+        "পাগড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "skullcap",
+      "label_en": "a topi",
+      "synonyms_en": [
+        "topi",
+        "skullcap",
+        "prayer cap"
+      ],
+      "synonyms_bn": [
+        "নামাজের টুপি",
+        "টুপি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "cane",
+      "label_en": "a walking cane",
+      "synonyms_en": [
+        "cane",
+        "walking stick"
+      ],
+      "synonyms_bn": [
+        "লাঠি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "watch",
+      "label_en": "a wristwatch",
+      "synonyms_en": [
+        "watch",
+        "wristwatch"
+      ],
+      "synonyms_bn": [
+        "হাতঘড়ি"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    },
+    {
+      "id": "scarf",
+      "label_en": "a scarf",
+      "synonyms_en": [
+        "scarf",
+        "shawl"
+      ],
+      "synonyms_bn": [
+        "স্কার্ফ",
+        "চাদর"
+      ],
+      "tags": [],
+      "time_of_day_ok": []
+    }
+  ]
+}

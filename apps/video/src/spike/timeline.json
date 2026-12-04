@@ -1,0 +1,15 @@
+{
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "note": "The shape of the timeline the real renderer will read: how long a scene lasts, the times the narrator speaks, and the captions. Times are in seconds.",
+  "sceneSeconds": 5,
+  "speech": [
+    { "from": 0.4, "to": 4.6 }
+  ],
+  "captions": [
+    { "from": 0.4, "to": 2.5, "text": "স্ত ক্ষ দ্ব ন্ত — বিদ্যালয়ের ছাত্রছাত্রীরা" },
+    { "from": 2.5, "to": 4.6, "text": "রাত ২টা, শহর নীরব। My Life, My Rules!" }
+  ],
+  "flashAtSeconds": 2.0
+}

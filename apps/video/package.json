@@ -1,0 +1,25 @@
+{
+  "name": "stvas-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 9.8 spike: can Remotion draw our videos (Bengali text, SVG scenes, a moving character, audio, transitions) well and fast enough? Not used by the app yet.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "prepare-assets": "node scripts/prepare-assets.mjs",
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts Spike out/still.png --frame=80",
+    "render": "remotion render src/index.ts Spike out/spike.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/fonts": "4.0.547",
+    "@remotion/transitions": "4.0.547",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}

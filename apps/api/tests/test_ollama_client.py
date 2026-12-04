@@ -56,7 +56,7 @@ class OllamaClientTests(unittest.TestCase):
         self.assertEqual(self.client.chat_json([{"role": "user", "content": "hi"}], schema), '{"ok": true}')
         sent = _Handler.received[0]
         self.assertEqual(sent["model"], "qwen2.5:7b")
-        self.assertFalse(sent["stream"])
+        self.assertTrue(sent["stream"])  # the answer is streamed, so a slow model is visible and stoppable
         self.assertEqual(sent["format"], schema)
         self.assertEqual(sent["options"]["num_ctx"], 4096)
 

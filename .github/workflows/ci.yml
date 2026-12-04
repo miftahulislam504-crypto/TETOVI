@@ -1,0 +1,100 @@
+name: CI
+
+# Runs the whole test suite and the type check and build of the web app on every push and pull request.
+# A test that is skipped because something is not installed counts as a failure here: the first real run
+# of this project found a bug in tests that had been skipped for months for lack of fastapi.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/requirements*.txt
+
+      # The render and voice tests run the real FFmpeg (libx264, AAC, librsvg, libass).
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install Python packages
+        run: pip install -r apps/api/requirements-dev.txt
+
+      - name: System check (what the doctor says about this machine)
+        run: python scripts/doctor.py || true
+
+      - name: Run tests
+        working-directory: apps/api
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs -p no:cacheprovider 2>&1 | tee "$RUNNER_TEMP/pytest.log"
+          if grep -Eq "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log"; then
+            echo "::error::Some tests were skipped. Install what they need so that they run."
+            exit 1
+          fi
+
+  web:
+    name: Web type check and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # The build downloads the page fonts from Google, so it needs the internet (a runner has it).
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  video:
+    name: Remotion spike type check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/video
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/video/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      # Only the type check: drawing a video needs Chrome and takes minutes, and has its own workflow (remotion-spike.yml).
+      - run: npm run typecheck
