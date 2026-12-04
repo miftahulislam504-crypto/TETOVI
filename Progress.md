@@ -674,3 +674,18 @@ Gate এখন শুধু যা আগে থেকে ছিল তাই �
 নতুন: `apps/api/app/story_engine/{segmenter,hints,vocab,textutil,speakers,planner,story_card,director,assemble,pipeline,validators,overview}.py`, `apps/api/app/llm/{groq,cache,fallback,factory}.py`, `apps/api/app/routers/vocabulary.py`, `apps/api/tools/eval_story.py`, `assets/vocab/*.json` (12টি), `docs/story-engine.md`, `docs/images/ui-phase10-*.png`, `apps/api/tests/{story_v2_fakes.py, fixtures/golden/*, test_story_{segmenter,vocab_hints,planner_speakers,card_director,pipeline,validators,engine_v2_api}.py, test_llm_groq.py, test_ollama_options.py, test_eval_story.py}`।
 বদলানো (ছোট, নির্দিষ্ট): `schemas/story.py` (+ঐচ্ছিক `direction`), `schemas/project.py` (stats-এ নতুন field), `story_engine/{analysis_job,analyzer,gate,llm_schema}.py`, `llm/{base,ollama,suitability}.py`, `routers/{projects,storyboard,health}.py`, `system_check.py`, `config.py`, `deps.py`, `main.py`, web-এর `scene-editor.tsx`, `storyboard-view.tsx`, `llm-status.tsx`, `projects/[id]/page.tsx`, `lib/api.ts`, `types/{story,project,system}.ts`, `.env.example`, `.gitignore`, `README.md`।
 `analyzer.py`-এর একমাত্র বদল: পুরোনো one-call মডেলকে `direction` field চাওয়া থেকে আটকানো (নইলে schema তাকে বাধ্যতামূলক করে দিত)।
+
+---
+
+## Codespace বন্ধ করার বোতাম এবং CI ঠিক করা (২০২৬-১২-০৪)
+
+**কী হয়েছিল:** repo-তে `apps/web/src/components/stop-codespace.tsx` ও `apps/api/tests/test_api_codespace.py` ছিল, কিন্তু যে কোডের ওপর এ দুটি দাঁড়িয়ে (`GitHubClient.stop_codespace`, `Settings.codespace_name/codespace_token`, `/api/codespace`, web-এর `api.codespaceStatus/stopCodespace`) তা ছিল না। তাই CI-তে 11টি Python test ও web type check ভেঙেছিল।
+
+**যা যোগ হয়েছে:** `render_engine/github_api.py` (`stop_codespace`, Codespace-এর নিজস্ব 401/403/404 বার্তা: "Codespaces lifecycle admin" নামে), `config.py` (`CODESPACE_NAME`, `CODESPACE_STOP_TOKEN`; token repr-এ আসে না), `app/codespace.py` (সব যাচাই), `routers/codespace.py` (`GET /api/codespace`, `POST /api/codespace/stop`), `schemas/codespace.py`, repository-তে `renders.lost_on_restart`, `batches.waiting_items`, `projects.unfinished_jobs`, web-এ `types/codespace.ts`, `lib/api.ts`, `components/stop-codespace.tsx`, `app/layout.tsx`; `.env.example`, `docs/codespaces.md ৪ক`।
+
+**আচরণ:** Codespace-এর বাইরে বার দেখায় না ও stop → 404। token না থাকলে কোন setting বাকি তা বলে, stop → 409। এই computer-এ চলা render, শুরু না হওয়া batch item, চলতে থাকা গল্প-বিশ্লেষণ থাকলে stop → 409 ও কারণের তালিকা (পাতা জিজ্ঞেস করে; `force` দিলে চলে)। GitHub-এ ইতিমধ্যে চলা render বাধা নয়। `Origin` header থাকলে তা `CORS_ORIGINS`-এ না থাকলে 403। GitHub-এর refusal 502 ও পড়ার মতো বার্তা।
+
+**আলাদা একটি CI সমস্যা:** `test_render_service.py`-এর বাংলা subtitle test CI-তে skip হচ্ছিল (runner-এ বাংলা ফন্ট নেই, আর test repo-র `assets/fonts` খুঁজছিল না), আর `ci.yml` skip-কে ব্যর্থতা ধরে। এখন test bundled Hind Siliguri ব্যবহার করে ও চলে।
+
+**যা যাচাই করিনি:** (১) এই sandbox-এ fastapi নেই, তাই `CodespaceApiTests`-এর HTTP-স্তর (10টি) এখানে চালানো যায়নি; CI-তে প্রথম চলবে। এর নিচের সব (GitHub client, যাচাইয়ের যুক্তি: 17টি test) চলেছে। (২) আসল GitHub-এ stop করা হয়নি; endpoint ও permission-এর নাম GitHub-এর নথি থেকে আমার জানা, নকল সার্ভারে পরীক্ষিত। (৩) web `tsc` পুরো প্রকল্পে চালানো যায়নি (`node_modules` নেই); নতুন ফাইলগুলো stub দিয়ে আলাদাভাবে টাইপ-চেক করা।
+

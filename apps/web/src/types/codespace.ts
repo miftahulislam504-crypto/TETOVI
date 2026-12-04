@@ -1,26 +1,19 @@
-// Mirrors apps/api/app/schemas/codespace.py.
-
-export interface CodespaceBusy {
-  local_renders: number;
-  github_renders: number;
-  batch_items: number;
-}
-
+/** Whether the page may offer to stop the Codespace the API runs in, and what stopping would lose. */
 export interface CodespaceStatus {
-  /** False when the API is not running inside a Codespace; the stop button is then hidden. */
-  available: boolean;
+  /** False everywhere except inside a Codespace: the page shows nothing. */
+  in_codespace: boolean;
   name: string | null;
-  /** A token that may stop the Codespace is set. */
+  /** In a Codespace, and the token is set. */
   can_stop: boolean;
-  /** Settings still to be filled in, by environment variable name. */
+  /** Settings still to fill in, by environment variable name. */
   missing: string[];
-  busy: CodespaceBusy;
-  /** Where a stopped Codespace is started again. */
-  url: string;
+  /** What to do about the missing settings; empty when nothing is missing. */
+  message: string;
+  /** What stopping now would lose, one sentence each. Empty when nothing is in the way. */
+  busy: string[];
 }
 
-export interface CodespaceStop {
+export interface CodespaceStopResult {
   stopping: boolean;
   name: string;
-  url: string;
 }

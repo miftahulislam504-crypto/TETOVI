@@ -8,6 +8,7 @@ import type {
   StoryboardCheck,
   StoryStats,
 } from "@/types/project";
+import type { CodespaceStatus, CodespaceStopResult } from "@/types/codespace";
 import type { SystemCheckReport } from "@/types/system";
 import type { Character, Scene } from "@/types/story";
 import type {
@@ -99,6 +100,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<LlmHealth>("/api/health"),
   systemCheck: () => request<SystemCheckReport>("/api/system-check"),
+  codespaceStatus: () => request<CodespaceStatus>("/api/codespace"),
+  /** Stops the Codespace the API runs in. Without `force` the API refuses (409) while work would be lost. */
+  stopCodespace: (force = false) =>
+    request<CodespaceStopResult>("/api/codespace/stop", { method: "POST", body: JSON.stringify({ force }) }),
   listProjects: () => request<ProjectSummary[]>("/api/projects"),
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   createProject: (input: ProjectInput) =>

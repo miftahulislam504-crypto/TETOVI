@@ -1,6 +1,6 @@
 """Runtime settings, read from environment variables."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -55,6 +55,11 @@ class Settings:
     llm_cache_enabled: bool = True        # cloud answers the engine accepted are kept, so a rerun is free
     llm_cache_dir: Path = ROOT_DIR / "storage" / "llm_cache"
     groq: GroqSettings = GroqSettings()
+    # Stopping this Codespace from the page. `codespace_name` is set by GitHub inside a Codespace and
+    # empty everywhere else, which is how the API knows there is nothing to stop. The token is a separate secret:
+    # the Codespace's own token may not stop it. It never appears in a repr, a log or an answer.
+    codespace_name: str = ""
+    codespace_token: str = field(default="", repr=False)
 
 
 def _flag(name: str, default: bool) -> bool:
@@ -95,6 +100,8 @@ def get_settings() -> Settings:
             reasoning_effort=os.getenv("GROQ_REASONING_EFFORT", "").strip(),
         ),
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
+        codespace_name=os.getenv("CODESPACE_NAME", "").strip(),
+        codespace_token=os.getenv("CODESPACE_STOP_TOKEN", "").strip(),
         audio_dir=_resolve_path(os.getenv("AUDIO_DIR", "storage/audio")),
         voices_config_path=_resolve_path(os.getenv("VOICES_CONFIG", "models/voices.json")),
         ffmpeg_path=os.getenv("FFMPEG_PATH", "ffmpeg"),

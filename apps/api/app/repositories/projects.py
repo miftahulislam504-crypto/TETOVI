@@ -167,6 +167,13 @@ def active_jobs(conn, project_id: str, kind: Optional[str] = None) -> list:
     return [get_job(conn, row["id"]) for row in rows]
 
 
+def unfinished_jobs(conn) -> list:
+    """Every story analysis (or other generation job) that a restart would mark failed."""
+    rows = conn.execute("SELECT id FROM generation_jobs WHERE status IN ('queued', 'running') "
+                        "ORDER BY created_at, rowid").fetchall()
+    return [get_job(conn, row["id"]) for row in rows]
+
+
 def request_job_cancel(conn, job_id: str) -> bool:
     cursor = conn.execute(
         "UPDATE generation_jobs SET cancel_requested = 1 WHERE id = ? AND status IN ('queued', 'running')",

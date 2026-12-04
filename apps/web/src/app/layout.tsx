@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Hind_Siliguri, Noto_Serif_Bengali } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
+import { StopCodespace } from "@/components/stop-codespace";
 import { SystemCheck } from "@/components/system-check";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans">
         <SiteHeader />
         <SystemCheck />
+        <StopCodespace />
         <main className="mx-auto max-w-4xl px-6 py-12">{children}</main>
       </body>
     </html>
