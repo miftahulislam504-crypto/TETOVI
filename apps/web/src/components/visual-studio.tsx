@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
+import { CoverageSummary, SceneCoveragePanel } from "@/components/coverage-report";
 import { ProgressLine } from "@/components/progress-line";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/fields";
@@ -506,6 +507,8 @@ function SceneRow({
   onGenerate: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const personNames = Object.fromEntries(scene.characters.map((person) => [person.id, person.name]));
   const details: [string, string][] = [
     ["Background", `${scene.background.label}${scene.background.source === "auto" ? " (automatic)" : ""}`],
     ["Props", scene.props.length > 0 ? scene.props.map((prop) => prop.label).join(", ") : "None"],
@@ -543,6 +546,25 @@ function SceneRow({
               </dd>
             </div>
           </dl>
+
+          {scene.coverage ? (
+            <SceneCoveragePanel
+              coverage={scene.coverage}
+              names={personNames}
+              busy={busy}
+              onChoosePlace={(backgroundId) => {
+                setPlaceError(null);
+                onSave({ ...scene.overrides, background: backgroundId }).catch((err: unknown) =>
+                  setPlaceError(err instanceof Error ? err.message : "The picture could not be changed."),
+                );
+              }}
+            />
+          ) : null}
+          {placeError ? (
+            <p role="alert" className="border border-black px-4 py-3 text-sm">
+              {placeError}
+            </p>
+          ) : null}
 
           {scene.status === "failed" && scene.error ? (
             <p role="alert" className="border border-black px-4 py-3 text-sm">
@@ -680,6 +702,7 @@ export function VisualStudio({ project }: Props) {
   return (
     <div className="space-y-10">
       <div className="space-y-6">
+        {state.coverage ? <CoverageSummary coverage={state.coverage} /> : null}
         {state.characters.length > 0 ? (
           <div className="space-y-3">
             <p className="max-w-prose text-sm text-neutral-600">

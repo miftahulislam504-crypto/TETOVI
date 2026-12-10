@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from app.config import Settings, get_settings
 from app.deps import get_db, get_rasterizer
 from app.repositories import projects as repo
+from app.schemas.scene_graph import SceneGraphOut
 from app.schemas.visual import (
     AssetOut, GenerateVisualRequest, GenerateVisualResponse, VisualChoicesIn, VisualStateOut,
 )
@@ -59,6 +60,18 @@ def get_visual_state(project_id: str, conn: sqlite3.Connection = Depends(get_db)
     project = _project_or_404(conn, project_id)
     try:
         return _service(conn, rasterizer, settings).state(project)
+    except VisualError as exc:
+        raise _http_error(exc)
+
+
+@router.get("/projects/{project_id}/scene-graph", response_model=SceneGraphOut)
+def get_scene_graph(project_id: str, conn: sqlite3.Connection = Depends(get_db),
+                    rasterizer: FrameRasterizer = Depends(get_rasterizer),
+                    settings: Settings = Depends(get_settings)):
+    """The Scene Graph (Appendix A of the update plan): every scene's place, people, props and confidence."""
+    project = _project_or_404(conn, project_id)
+    try:
+        return {"project_id": project_id, "scenes": _service(conn, rasterizer, settings).scene_graphs(project)}
     except VisualError as exc:
         raise _http_error(exc)
 

@@ -12,6 +12,10 @@ storage/exports/*
 storage/render/*
 assets/music/*
 !assets/music/README.md
+!assets/music/manifest.json
+assets/sfx/*
+!assets/sfx/README.md
+!assets/sfx/manifest.json
 storage/benchmarks/*
 storage/tts_cache/*
 storage/llm_cache/*
@@ -19,6 +23,7 @@ models/*
 !models/.gitkeep
 !models/voices.json
 !models/voices.example.json
+!models/pronunciation.bn.json
 !storage/**/.gitkeep
 .pytest_cache/
 *.egg-info/

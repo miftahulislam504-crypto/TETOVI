@@ -31,6 +31,10 @@ def normalize_text(text: str, language: str) -> str:
     for ch in _QUOTES_TO_DROP:
         text = text.replace(ch, "")
     text = text.replace("\u2018", "'").replace("\u2019", "'")
+    # Markdown left in a line by hand-editing or pasting: a voice would read the marks aloud or stumble on them.
+    text = re.sub(r"(?m)^\s*#{1,6}\s+", "", text)
+    text = text.replace("*", "").replace("`", "")
+    text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)
     text = text.replace("\u2026", "...")
     text = re.sub(r"\s*[\u2014\u2013]\s*", ", ", text)
     text = re.sub(r"\.{4,}", "...", text)
@@ -114,3 +118,28 @@ def chunk_text(text: str, max_chars: int) -> List[str]:
     for sentence in split_sentences(text):
         chunks.extend(_split_long(sentence, max_chars))
     return chunks
+
+
+# Phase 12.5 (pacing): how much longer the voice waits after a sentence that ends a certain way.
+PACING_EXTRA = {"?": 0.10, "...": 0.25}  # seconds on top of the voice's normal sentence gap; first estimates
+
+
+def gap_extra(chunk: str) -> float:
+    """Extra silence after `chunk`: a little after a question, more after an ellipsis."""
+    stripped = chunk.rstrip()
+    if stripped.endswith("..."):
+        return PACING_EXTRA["..."]
+    if stripped.endswith("?"):
+        return PACING_EXTRA["?"]
+    return 0.0
+
+
+PACING_VERSION = 1
+
+
+def pacing_marker(text: str) -> str:
+    """'' unless a sentence that is not the last one ends in '?' or '...', in which case the audio has extra
+    pauses and an old recording of the same text is out of date. Kept out of the hash when empty, so the
+    hash of every other line is unchanged."""
+    sentences = split_sentences(text)
+    return f"p{PACING_VERSION}" if any(gap_extra(sentence) > 0 for sentence in sentences[:-1]) else ""

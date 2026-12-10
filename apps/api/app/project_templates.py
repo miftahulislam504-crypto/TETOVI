@@ -50,15 +50,15 @@ def _builtin(slug: str, name: str, description: str, *, aspect_ratio: str = "16:
 # The language and the voice are left open: they depend on the story and on the voices installed.
 BUILTIN_TEMPLATES: List[dict] = [
     _builtin("widescreen-story", "Widescreen story",
-             "16:9 video with burned-in subtitles and the default music and ambient sound."),
+             "16:9 video with the default music and ambient sound. Subtitles are off (the .srt file is still saved)."),
     _builtin("expressive-story", "Expressive story",
              "Widescreen, with emotion shaped by the lines around each line (the contextual emotion model).",
              emotion_model="contextual"),
     _builtin("vertical-short", "Vertical short",
-             "9:16 for phones, about a minute, burned-in subtitles and quieter music.",
+             "9:16 for phones, about a minute and quieter music. Subtitles are off (the .srt file is still saved).",
              aspect_ratio="9:16", target=60, music_volume=0.35, emotion_model="contextual"),
     _builtin("square-post", "Square post",
-             "1:1 for feeds, about 45 seconds, burned-in subtitles and quieter music.",
+             "1:1 for feeds, about 45 seconds and quieter music. Subtitles are off (the .srt file is still saved).",
              aspect_ratio="1:1", target=45, music_volume=0.35),
     _builtin("quiet-narration", "Quiet narration",
              "16:9 with the voice alone: no music, no ambient sound, and subtitles as a track a player can switch off.",

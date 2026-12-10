@@ -18,7 +18,7 @@ import {
 interface Props {
   scene: Scene;
   /** The places the story engine knows (from /api/vocabulary). With them, a scene made by engine v2 can be given a place. */
-  places?: { id: string; label: string }[];
+  places?: { id: string; label: string; art?: "exact" | "close" | "none" }[];
   characters: Character[];
   onSave: (scene: Scene) => Promise<void>;
   onCancel: () => void;
@@ -135,6 +135,7 @@ export function SceneEditor({ scene, places, characters, onSave, onCancel }: Pro
             {places.map((place) => (
               <option key={place.id} value={place.id}>
                 {humanize(place.label)}
+                {place.art === "none" ? " (no picture yet)" : place.art === "close" ? " (close picture)" : ""}
               </option>
             ))}
           </Select>

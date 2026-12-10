@@ -33,6 +33,12 @@ def set_overrides(conn, project_id: str, scene_id: str, overrides: dict) -> None
     conn.commit()
 
 
+def delete_scene(conn, project_id: str, scene_id: str) -> None:
+    """Forget a deleted scene's choices and its stored frame row."""
+    conn.execute("DELETE FROM scene_visuals WHERE project_id = ? AND scene_id = ?", (project_id, scene_id))
+    conn.commit()
+
+
 def save_frame(conn, project_id: str, scene_id: str, *, visual_hash: str, svg_path: str,
                png_path: Optional[str]) -> None:
     conn.execute(

@@ -14,6 +14,8 @@ def _to_row(row: sqlite3.Row) -> dict:
     data["overrides"] = json.loads(data.pop("overrides_json") or "{}")
     raw_chunks = data.pop("chunks_json")
     data["chunks"] = json.loads(raw_chunks) if raw_chunks else []
+    raw_qa = data.pop("qa_json", None)
+    data["qa"] = json.loads(raw_qa) if raw_qa else None
     return data
 
 
@@ -45,18 +47,20 @@ def set_overrides(conn, project_id: str, segment_id: str, scene_id: str, positio
 
 
 def save_audio(conn, project_id: str, segment_id: str, scene_id: str, position: int, *,
-               audio_hash: str, audio_path: str, duration_seconds: float, chunks: list) -> None:
+               audio_hash: str, audio_path: str, duration_seconds: float, chunks: list,
+               qa: Optional[dict] = None) -> None:
     conn.execute(
         "INSERT INTO audio_segments (project_id, id, scene_id, position, status, audio_hash, "
-        "audio_path, duration_seconds, chunks_json, error, updated_at) "
-        "VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, NULL, ?) "
+        "audio_path, duration_seconds, chunks_json, qa_json, error, updated_at) "
+        "VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, NULL, ?) "
         "ON CONFLICT(project_id, id) DO UPDATE SET scene_id = excluded.scene_id, "
         "position = excluded.position, status = 'ready', audio_hash = excluded.audio_hash, "
         "audio_path = excluded.audio_path, duration_seconds = excluded.duration_seconds, "
-        "chunks_json = excluded.chunks_json, error = NULL, start_seconds = NULL, "
+        "chunks_json = excluded.chunks_json, qa_json = excluded.qa_json, error = NULL, start_seconds = NULL, "
         "end_seconds = NULL, updated_at = excluded.updated_at",
         (project_id, segment_id, scene_id, position, audio_hash, audio_path,
-         duration_seconds, json.dumps(chunks, ensure_ascii=False), _now()),
+         duration_seconds, json.dumps(chunks, ensure_ascii=False),
+         json.dumps(qa, ensure_ascii=False) if qa is not None else None, _now()),
     )
     conn.commit()
 

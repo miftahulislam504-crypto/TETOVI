@@ -63,6 +63,39 @@ class TransitionOut(BaseModel):
     seconds: float
 
 
+class ResolutionOut(BaseModel):
+    """One picture decision of a scene (Phase 11): what was asked for, what is drawn, how sure we are."""
+    model_config = ConfigDict(extra="allow")  # the resolver adds kind-specific details (draw, drawn_by, face ...)
+
+    kind: str  # location | prop | pose | expression | metaphor
+    wanted: str
+    id: Optional[str] = None
+    label: str
+    confidence: float
+    status: str  # ok | review | unresolved
+    source: str
+    reason: str = ""
+    alternatives: List[dict] = Field(default_factory=list)
+    character_id: Optional[str] = None
+
+
+class SceneCoverageOut(BaseModel):
+    status: str  # ok | review | unresolved: the worst of its items
+    green: int
+    yellow: int
+    red: int
+    v2: bool  # false: the scene has no director tags, so every item is a keyword guess
+    items: List[ResolutionOut]
+
+
+class CoverageOut(BaseModel):
+    scenes: int
+    green: int  # scenes whose pictures are all sure
+    yellow: int
+    red: int  # scenes with something that has no picture
+    kit: dict  # for each vocabulary kind: how many ids have their own picture, a close one, or none
+
+
 class SceneVisualOut(BaseModel):
     scene_id: str
     title: str
@@ -81,6 +114,7 @@ class SceneVisualOut(BaseModel):
     overrides: dict = Field(default_factory=dict)
     warnings: List[str] = Field(default_factory=list)
     has_png: bool
+    coverage: Optional[SceneCoverageOut] = None
 
 
 class CharacterLookOut(BaseModel):
@@ -96,6 +130,7 @@ class VisualStateOut(BaseModel):
     characters: List[CharacterLookOut]
     assets: List[AssetOut]
     scenes: List[SceneVisualOut]
+    coverage: Optional[CoverageOut] = None
 
 
 class GenerateVisualRequest(BaseModel):

@@ -12,6 +12,8 @@ from app.tts.usage import UsageLedger
 
 LANGUAGES = ("bn", "en")
 ENGINES = ("placeholder", "piper", "mms", "elevenlabs")
+VOICE_GENDERS = ("female", "male", "neutral")
+VOICE_AGES = ("child", "young", "adult", "older")
 # Engines that act the emotion themselves. The voice engine does not also bend their speed and pitch.
 NATIVE_EMOTION_ENGINES = ("elevenlabs",)
 
@@ -57,6 +59,14 @@ def _parse_voice(raw: dict, base_dir: Path, index: int) -> VoiceSpec:
         model = str(_resolve(model, base_dir))
         if config:
             config = str(_resolve(config, base_dir))
+    pace = raw.get("chars_per_second")
+    if pace is not None and (isinstance(pace, bool) or not isinstance(pace, (int, float)) or not 3 <= pace <= 40):
+        raise VoiceConfigError(f"{where}: 'chars_per_second' must be a number from 3 to 40 (letters per second).")
+    gender, age = str(raw.get("gender", "")).strip(), str(raw.get("age", "")).strip()
+    if gender not in ("", *VOICE_GENDERS):
+        raise VoiceConfigError(f"{where}: 'gender' must be one of {', '.join(VOICE_GENDERS)}.")
+    if age not in ("", *VOICE_AGES):
+        raise VoiceConfigError(f"{where}: 'age' must be one of {', '.join(VOICE_AGES)}.")
     speaker = raw.get("speaker")
     if speaker is not None and (not isinstance(speaker, int) or isinstance(speaker, bool) or speaker < 0):
         raise VoiceConfigError(f"{where}: 'speaker' must be a whole number, 0 or more.")
@@ -64,6 +74,7 @@ def _parse_voice(raw: dict, base_dir: Path, index: int) -> VoiceSpec:
         id=raw["id"].strip(), label=raw["label"].strip(), engine=engine, language=language,
         model=model, config=config, speaker=speaker, provider_voice_id=provider_voice_id,
         verified=bool(raw.get("verified", False)), license=str(raw.get("license", "")).strip(),
+        chars_per_second=float(pace) if pace is not None else None, gender=gender, age=age,
     )
 
 
@@ -166,5 +177,6 @@ class VoiceRegistry:
                 "language": spec.language, "verified": spec.verified, "license": spec.license,
                 "available": health.available, "detail": health.detail,
                 "native_emotion": spec.engine in NATIVE_EMOTION_ENGINES,
+                "chars_per_second": spec.chars_per_second, "gender": spec.gender, "age": spec.age,
             })
         return described

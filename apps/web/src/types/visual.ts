@@ -67,6 +67,53 @@ export interface VisualChoices {
   characters?: Record<string, { expression?: string; pose?: string; facing?: string; asset?: string }>;
 }
 
+/** How sure the resolver is about one picture: ok (green), review (yellow), unresolved (red). */
+export type CoverageStatus = "ok" | "review" | "unresolved";
+
+export interface CoverageAlternative {
+  id: string; // a background id: choosing it sets the scene's background
+  label: string;
+  confidence: number;
+}
+
+/** One picture decision of a scene: what the story asked for, what is drawn, how sure we are. */
+export interface CoverageItem {
+  kind: "location" | "prop" | "pose" | "expression" | "metaphor";
+  wanted: string;
+  id: string | null; // what is drawn; null when there is no picture
+  label: string;
+  confidence: number;
+  status: CoverageStatus;
+  source: string; // hint | model | inherited | override | upload | implied | legacy | scene
+  reason: string;
+  alternatives: CoverageAlternative[];
+  character_id?: string | null;
+}
+
+export interface SceneCoverage {
+  status: CoverageStatus; // the worst of its items
+  green: number;
+  yellow: number;
+  red: number;
+  v2: boolean; // false: the scene has no director tags, so every item is a keyword guess
+  items: CoverageItem[];
+}
+
+export interface KitCount {
+  exact: number;
+  close: number;
+  none: number;
+  total: number;
+}
+
+export interface Coverage {
+  scenes: number;
+  green: number; // scenes whose pictures are all sure
+  yellow: number;
+  red: number; // scenes with something that has no picture
+  kit: Record<"locations" | "props" | "poses" | "expressions" | "metaphors", KitCount>;
+}
+
 export interface SceneVisual {
   scene_id: string;
   title: string;
@@ -85,6 +132,7 @@ export interface SceneVisual {
   overrides: VisualChoices;
   warnings: string[];
   has_png: boolean;
+  coverage: SceneCoverage | null;
 }
 
 export interface VisualState {
@@ -94,6 +142,7 @@ export interface VisualState {
   characters: CharacterLook[];
   assets: VisualAsset[];
   scenes: SceneVisual[];
+  coverage: Coverage | null;
 }
 
 export interface GenerateVisualResponse {

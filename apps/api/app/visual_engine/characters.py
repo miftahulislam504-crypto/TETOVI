@@ -12,6 +12,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 from app.visual_engine.canvas import num
 from app.visual_engine.colors import COLOR_WORDS, color_hex, darken, find_colors, stable_choice
+from app.visual_engine.poses import HOLDS, ON_FLOOR, POSE_JOINTS, SEAT_SHARE, SEATED, STRIDE
 
 Tone = Callable[..., str]
 
@@ -174,8 +175,11 @@ _FACES: Dict[str, Tuple[float, float, float, float, str]] = {
     "angry": (-1, 5, -3, 5, "tight"), "fearful": (7, -5, 0, 8, "oval"), "surprised": (9, -2, -2, 8.5, "round"),
     "tense": (0, 3, -1, 6, "wavy"), "calm": (1, 0, 1, 3.2, "soft"), "hopeful": (3, -3, 0, 6, "smile"),
     "determined": (-2, 4, -2, 5, "firm"),
+    # Phase 11: the five faces the vocabulary has beyond the ten emotions.
+    "pensive": (1, -4, 1, 5, "line"), "tired": (-1, -2, 3, 2.6, "line"), "worried": (4, -7, 1, 6.8, "wavy"),
+    "proud": (3, -1, -2, 3.8, "smile"), "smile": (1, 0, -1, 5.2, "smile"),
 }
-_BLUSH = {"happy", "hopeful", "calm"}
+_BLUSH = {"happy", "hopeful", "calm", "proud", "smile"}
 
 _MOUTHS = {
     "line": '<path d="M-8,0 L8,0" fill="none" stroke="{ink}" stroke-width="3.5" stroke-linecap="round"/>',
@@ -204,7 +208,7 @@ _FACING_DIRECTION = {"front": 0, "left": -1, "right": 1}
 
 
 def _limb(x: float, top: float, width: float, length: float, sleeve: str, skin: str, sleeve_share: float,
-          angle: float, pivot_y: float, elbow: float = 0.0) -> str:
+          angle: float, pivot_y: float, elbow: float = 0.0, held: str = "") -> str:
     """An arm hanging from (x, pivot_y), rotated about its top. `elbow` bends the forearm about
     the end of the sleeve; 0 draws the arm exactly as a straight one."""
     sleeve_len = length * sleeve_share
@@ -213,6 +217,10 @@ def _limb(x: float, top: float, width: float, length: float, sleeve: str, skin: 
         f'rx="{num(width * 0.43)}" fill="{skin}" transform="translate({num(width * 0.07)} 0)"/>'
         f'<circle cx="{num(x)}" cy="{num(top + length + width * 0.18)}" r="{num(width * 0.62)}" fill="{skin}"/>'
     )
+    if held == "phone":  # a phone across the hand, turned with the forearm
+        hand_y = top + length + width * 0.18
+        forearm += (f'<rect x="{num(x - 13)}" y="{num(hand_y - 8)}" width="26" height="16" rx="3" fill="#23262d"/>'
+                    f'<rect x="{num(x - 10.5)}" y="{num(hand_y - 5.5)}" width="21" height="11" rx="1.5" fill="#8fd0ff"/>')
     if elbow:
         forearm = f'<g transform="rotate({num(elbow)} {num(x)} {num(top + sleeve_len)})">{forearm}</g>'
     return (
@@ -238,6 +246,11 @@ def draw_figure(profile: CharacterProfile, expression: str, pose: str, facing: s
     top, bottom = c(profile.top_color, 0.5), c(profile.bottom_color, 0.5)
     shoe, hair = c("#2b2320", 0.5), c(profile.hair_color, 0.5)
     ink = "#2a2220"
+    seated, on_floor = pose in SEATED, pose in ON_FLOOR
+    if seated:
+        leg = leg * SEAT_SHARE  # the hips are at seat height; what is left of the leg is the shin
+    elif on_floor:
+        leg = hip * 0.55
     hip_y, sh_y = -leg, -leg - torso
     head_cy = sh_y - neck - hr * 0.95
     rx, ry = hr * 0.88, hr
@@ -245,20 +258,39 @@ def draw_figure(profile: CharacterProfile, expression: str, pose: str, facing: s
     brow_lift, brow_in, brow_out, eye_ry, mouth = _FACES.get(expression, _FACES["neutral"])
     parts = [f'<ellipse cx="0" cy="0" rx="{num(hip * 1.9)}" ry="{num(9 * s)}" fill="#000000" opacity="0.22"/>']
 
+    if seated:  # a plain chair under and behind the person
+        wood, wood_dark = c("#8a6240", 0.5), c("#6b4a2f", 0.5)
+        parts.append(
+            f'<rect x="{num(-hip * 1.45)}" y="{num(sh_y + torso * 0.35)}" width="{num(hip * 2.9)}" height="{num(torso * 0.62)}" rx="8" fill="{wood_dark}"/>'
+            f'<rect x="{num(-hip * 1.55)}" y="{num(hip_y + 6)}" width="{num(hip * 3.1)}" height="14" rx="5" fill="{wood}"/>'
+            + "".join(f'<rect x="{num(side * hip * 1.3 - 4)}" y="{num(hip_y + 18)}" width="8" height="{num(-hip_y - 18)}" fill="{wood_dark}"/>'
+                      for side in (-1, 1)))
+
     # hair behind the head and shoulders
     if profile.hair_style == "long":
         parts.append(f'<rect x="{num(-rx * 1.12)}" y="{num(head_cy - ry * 0.6)}" width="{num(rx * 2.24)}" '
                      f'height="{num(sh_y + 46 - (head_cy - ry * 0.6))}" rx="{num(rx * 0.6)}" fill="{hair}"/>')
 
     # legs
-    stride = {"stand": (0, 0), "walk": (10, -2), "raised": (0, 0)}[pose]
-    legs = ((-1, stride[0]), (1, stride[1] if pose == "walk" else 0))
+    stride = STRIDE.get(pose) or {"stand": (0, 0), "walk": (10, -2), "raised": (0, 0)}.get(pose, (0, 0))
+    legs = ((-1, stride[0]), (1, stride[1] if pose in ("walk", "run") else 0))
     if "leg_l" in rig or "leg_r" in rig:  # the rig swings both legs; positive moves a foot outward
         legs = ((-1, rig.get("leg_l", 0.0)), (1, -rig.get("leg_r", 0.0)))
+    leg_color = skin if profile.outfit in ("dress", "long") else bottom
+    if seated:
+        legs = ((-1, 0.0), (1, 0.0))  # sitting: the legs do not swing
+    elif on_floor:  # cross-legged: two shins lying across the floor
+        legs = ()
+        for side in (-1, 1):
+            shin_color = bottom if profile.outfit in ("trousers", "shorts") else skin
+            parts.append(f'<rect x="{num(side * hip * 0.2 - hip * 1.25)}" y="{num(-lw * 0.95)}" width="{num(hip * 2.5)}" height="{num(lw * 0.95)}" '
+                         f'rx="{num(lw * 0.45)}" fill="{shin_color}" transform="rotate({num(side * -5)} 0 {num(-lw * 0.5)})"/>'
+                         f'<ellipse cx="{num(-side * hip * 1.0)}" cy="{num(-lw * 0.45)}" rx="{num(lw * 0.7)}" ry="{num(lw * 0.5)}" fill="{shoe}"/>')
     for side, rot in legs:
         cx = side * hip * 0.52
-        leg_color = skin if profile.outfit in ("dress", "long") else bottom
         covered = {"trousers": 1.0, "shorts": 0.42, "dress": 0.0, "long": 0.0}[profile.outfit]
+        if seated:  # the thigh comes towards the viewer, so only its rounded end shows above the shin
+            parts.append(f'<rect x="{num(cx - lw * 0.62)}" y="{num(hip_y - 6)}" width="{num(lw * 1.24)}" height="30" rx="{num(lw * 0.45)}" fill="{leg_color}"/>')
         parts.append(
             f'<g transform="rotate({num(rot)} {num(cx)} {num(hip_y)})">'
             f'<rect x="{num(cx - lw / 2)}" y="{num(hip_y)}" width="{num(lw)}" height="{num(leg - 4)}" rx="{num(lw * 0.3)}" fill="{skin}"/>'
@@ -282,13 +314,16 @@ def draw_figure(profile: CharacterProfile, expression: str, pose: str, facing: s
     parts.append(f'<polygon points="{num(-12 * s)},{num(sh_y)} {num(12 * s)},{num(sh_y)} 0,{num(sh_y + 20 * s)}" fill="{skin_shade}"/>')
 
     # arms
-    angles = {"stand": (5, -5), "walk": (22, -4), "raised": (5, -152)}[pose]
+    angles = {"stand": (5, -5), "walk": (22, -4), "raised": (5, -152)}.get(pose, (5, -5))
     arms = ((-1, angles[0], 0.0), (1, angles[1], 0.0))
+    if pose in POSE_JOINTS and not rig:  # a pose of Phase 11, drawn at rest, through the same path as the rig
+        rig = dict(POSE_JOINTS[pose])
     if any(key in rig for key in ("arm_l", "arm_r", "elbow_l", "elbow_r")):
         # Positive swings an arm outward and bends a forearm inward, on either side of the body.
         arms = ((-1, rig.get("arm_l", 5.0), -rig.get("elbow_l", 0.0)), (1, -rig.get("arm_r", 5.0), rig.get("elbow_r", 0.0)))
     for side, angle, bend in arms:
-        parts.append(_limb(side * sh, sh_y + 2, aw, alen, top, skin, 0.5, angle, sh_y + 6, bend))
+        parts.append(_limb(side * sh, sh_y + 2, aw, alen, top, skin, 0.5, angle, sh_y + 6, bend,
+                           HOLDS.get(pose, "") if side == 1 else ""))
 
     # head: it, and everything drawn on it, turns about the neck when the rig tilts it
     figure, parts = parts, []

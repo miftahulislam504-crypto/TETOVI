@@ -4,7 +4,9 @@ Every asset is drawn by code (see backgrounds.py, props.py, characters.py), so t
 library needs no image files and works offline.
 """
 import re
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
+
+from app.visual_engine.poses import POSES  # the poses a character can be drawn in (poses.py)
 
 BACKGROUNDS: Dict[str, str] = {
     "field": "Open field",
@@ -17,8 +19,14 @@ BACKGROUNDS: Dict[str, str] = {
     "interior_room": "Room",
     "desert": "Desert",
     "road": "Country road",
+    # Phase 11 (places.py)
+    "bedroom": "Bedroom", "bedroom_window": "Bedroom, by the window", "study_room": "Study room",
+    "living_room": "Living room", "classroom": "Classroom", "library": "Library", "office": "Office",
+    "stage": "Stage", "tea_stall": "Tea stall", "rooftop": "Rooftop", "campus_gate": "Campus gate",
+    "university_campus": "University campus", "city_skyline_night": "City skyline", "park": "Park",
 }
 DEFAULT_BACKGROUND = "field"
+PLACEHOLDER_BACKGROUND = "unresolved"  # drawn when the story's place has no picture yet (not in the picker)
 
 PROPS: Dict[str, str] = {
     "tree": "Tree",
@@ -31,12 +39,20 @@ PROPS: Dict[str, str] = {
     "table": "Table",
     "campfire": "Campfire",
     "flowers": "Flowers",
+    # Phase 11 (props_more.py)
+    "desk": "Desk", "chair": "Chair", "laptop": "Laptop", "book": "Book", "notebook": "Notebook", "pen": "Pen",
+    "phone": "Phone", "tea_cup": "Tea cup", "bench": "Bench", "backpack": "Backpack", "suitcase": "Suitcase",
+    "sofa": "Sofa", "certificate": "Certificate", "bus": "Bus", "rickshaw": "Rickshaw", "cng": "CNG auto",
+    "signboard": "Signboard", "mirror": "Mirror", "wall_clock": "Wall clock", "lamp": "Lamp", "bed": "Bed",
+    "window_frame": "Window", "bookshelf": "Bookshelf", "chalkboard": "Chalkboard", "curtain": "Curtain", "door": "Door",
 }
-MAX_AUTO_PROPS = 3
+MAX_AUTO_PROPS = 3  # for a storyboard with no director tags (the keyword path below)
+MAX_PROPS = 5  # in one picture, whoever chose them
 
+# The ten names of the Emotion enum, then the five faces the vocabulary adds (Phase 11). The scene's
+# emotion stays one of the ten; a face may be any of the fifteen.
 EXPRESSIONS = ("neutral", "happy", "sad", "angry", "fearful", "surprised", "tense", "calm",
-               "hopeful", "determined")  # the same names as the Emotion enum
-POSES = ("stand", "walk", "raised")
+               "hopeful", "determined", "pensive", "tired", "worried", "proud", "smile")
 FACINGS = ("front", "left", "right")
 WEATHER = ("none", "rain", "fog")
 
@@ -88,14 +104,19 @@ def _contains(text: str, word: str) -> bool:
     return re.search(rf"(?<![\u0980-\u09FF]){re.escape(word)}", text) is not None
 
 
-def classify_background(location: str, visual_description: str = "") -> str:
+def match_background(location: str, visual_description: str = "") -> Optional[str]:
+    """The background the words point to, or None when they point to none (no default is made up)."""
     for text in ((location or "").lower(), (visual_description or "").lower()):
         if not text:
             continue
         for background_id, words in _BACKGROUND_WORDS:
             if any(_contains(text, word) for word in words):
                 return background_id
-    return DEFAULT_BACKGROUND
+    return None
+
+
+def classify_background(location: str, visual_description: str = "") -> str:
+    return match_background(location, visual_description) or DEFAULT_BACKGROUND
 
 
 def detect_props(location: str, visual_description: str, background_id: str) -> List[str]:

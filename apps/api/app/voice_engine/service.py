@@ -9,6 +9,9 @@ from typing import Dict, List, Optional
 
 from app.repositories import audio as audio_repo
 from app.repositories import cast as cast_repo
+from app.repositories import voice_ratings as ratings_repo
+from app.voice_engine.cast_suggest import suggest_cast
+from app.voice_engine.voice_test import apply_ratings
 from app.repositories import voice_settings as settings_repo
 from app.tts.base import TTSEngine, TTSSynthesisError, TTSUnavailableError
 from app.tts.registry import VoiceRegistry
@@ -19,6 +22,9 @@ from app.voice_engine.emotion import clean_overrides
 from app.voice_engine.emotion_model import EmotionModelError, clean_model
 from app.voice_engine.mixer import MixItem, mix_scene
 from app.voice_engine.planner import SegmentPlan, build_plan
+from app.voice_engine.pronunciation import PronunciationError, PronunciationStore
+from app.voice_engine import qa as audio_qa
+from app.voice_engine.speech import ENGLISH_POLICIES, SpeechPrep
 from app.voice_engine.subtitles import TimedChunk, build_cues, format_srt
 from app.voice_engine.synth import EmptyTextError, synthesize_segment
 from app.voice_engine.text import chunk_text, normalize_text
@@ -45,11 +51,38 @@ def remove_project_audio(audio_dir: Path, project_id: str) -> None:
 
 
 class VoiceService:
-    def __init__(self, conn, registry: VoiceRegistry, processor: AudioProcessor, audio_dir: Path):
+    def __init__(self, conn, registry: VoiceRegistry, processor: AudioProcessor, audio_dir: Path,
+                 pronunciation: Optional[PronunciationStore] = None):
         self.conn = conn
         self.registry = registry
         self.processor = processor
         self.audio_dir = Path(audio_dir)
+        self.pronunciation = pronunciation  # Phase 12.1; without it numbers and English words are still prepared
+
+    # ---- speech preparation (Phase 12.1) -------------------------------------------------
+
+    def _speech(self, project: dict) -> SpeechPrep:
+        """How the written text becomes the spoken text for this project."""
+        compiled = self.pronunciation.compiled() if self.pronunciation is not None else None
+        return SpeechPrep(project.get("language", "bn"),
+                          settings_repo.get_english_words(self.conn, project["id"]), compiled)
+
+    def set_english_words(self, project: dict, policy: str) -> None:
+        """Choose how English words in Bengali text are spoken. Lines whose spoken form changes become stale."""
+        if policy not in ENGLISH_POLICIES:
+            raise VoiceSelectionError(f"english_words must be one of: {', '.join(ENGLISH_POLICIES)}.")
+        settings_repo.save_english_words(self.conn, project["id"], policy)
+
+    def pronunciation_entries(self) -> dict:
+        return self.pronunciation.entries() if self.pronunciation is not None else {}
+
+    def save_pronunciation(self, entries: dict) -> dict:
+        if self.pronunciation is None:
+            raise VoiceSelectionError("No pronunciation file is configured.")
+        try:
+            return self.pronunciation.save(entries)
+        except PronunciationError as exc:
+            raise VoiceSelectionError(str(exc)) from exc
 
     # ---- paths -------------------------------------------------------------------------
 
@@ -73,7 +106,7 @@ class VoiceService:
         native = frozenset(v for v in {voice_id, *cast.values()} if v and self.registry.is_native(v))
         return build_plan(storyboard, voice_id, {sid: row["overrides"] for sid, row in rows.items()}, cast,
                           emotion_model=settings_repo.get_emotion_model(self.conn, project["id"]),
-                          native_voices=native)
+                          native_voices=native, speech=self._speech(project))
 
     def _segment_status(self, project_id: str, plan: SegmentPlan, row: Optional[dict]) -> str:
         if row is None:
@@ -136,6 +169,8 @@ class VoiceService:
                     "audio_version": row.get("audio_hash") if seg_status in ("ready", "stale") else None,
                     "prosody": asdict(item.prosody), "overrides": item.overrides,
                     "chunks": row.get("chunks", []) if seg_status in ("ready", "stale") else [],
+                    "spoken": item.spoken if item.spoken and item.spoken != item.text else None,
+                    "qa": row.get("qa") if seg_status == "ready" else None,
                 })
             if status == "ready" and segments[-1]["end_seconds"] is not None:
                 duration = round(segments[-1]["end_seconds"] + items[-1].prosody.pause_after, 3)
@@ -150,6 +185,9 @@ class VoiceService:
             "total_duration_seconds": round(total, 3) if all_ready and scenes else None,
             "scenes": scenes, "cast": self._cast_out(project, plan),
             "emotion_model": settings_repo.get_emotion_model(self.conn, project_id),
+            "english_words": settings_repo.get_english_words(self.conn, project_id),
+            "qa_summary": audio_qa.summarize([seg["qa"] for scene in scenes for seg in scene["segments"]
+                                              if seg["status"] == "ready"]),
         }
 
     def _cast_out(self, project: dict, plan: List[SegmentPlan]) -> List[dict]:
@@ -163,7 +201,21 @@ class VoiceService:
         return [{
             "character_id": c["id"], "name": c["name"], "lines": lines.get(c["id"], 0),
             "voice_id": cast.get(c["id"]), "effective_voice_id": cast.get(c["id"]) or project_voice,
+            "gender": c.get("gender", "unknown"), "age_group": c.get("age_group", "unknown"),
         } for c in project["storyboard"]["characters"]]
+
+    def suggest_cast(self, project: dict) -> List[dict]:
+        """A proposed voice for every character, from the gender and age kept in the story (Phase 12.3)."""
+        storyboard = project["storyboard"]
+        if storyboard is None:
+            raise VoiceNotReadyError("Generate a storyboard before choosing voices.")
+        lines: Dict[str, int] = {}
+        for scene in storyboard["scenes"]:
+            for line in scene.get("dialogue", []):
+                lines[line["character_id"]] = lines.get(line["character_id"], 0) + 1
+        voices = apply_ratings(self.registry.describe(), ratings_repo.get_all(self.conn), self.registry)
+        return suggest_cast(storyboard["characters"], voices, language=project["language"],
+                            narrator_voice_id=project.get("voice_id") or None, lines=lines)
 
     # ---- validation --------------------------------------------------------------------
 
@@ -231,8 +283,9 @@ class VoiceService:
         engines = self._engines_for(project, todo)
 
         failures, generated = [], 0
+        learned = self._learned_rates(rows, plan)
         for item in todo:
-            if self._synthesize_one(engines[item.voice_id], project, item, failures):
+            if self._synthesize_one(engines[item.voice_id], project, item, failures, learned):
                 generated += 1
         for touched in sorted({p.scene_id for p in scope}):
             self._mix_if_ready(project, touched)
@@ -246,28 +299,68 @@ class VoiceService:
         item = self._find(project, segment_id)
         engines = self._engines_for(project, [item])
         failures: List[dict] = []
-        generated = 1 if self._synthesize_one(engines[item.voice_id], project, item, failures) else 0
+        rows = audio_repo.get_rows(self.conn, project["id"])
+        learned = self._learned_rates({k: v for k, v in rows.items() if k != item.id}, self._plan(project, rows))
+        generated = 1 if self._synthesize_one(engines[item.voice_id], project, item, failures, learned) else 0
         self._mix_if_ready(project, item.scene_id)
         return {"attempted": 1, "generated": generated, "failures": failures}
 
-    def _synthesize_one(self, engine: TTSEngine, project: dict, item: SegmentPlan, failures: list) -> bool:
+    @staticmethod
+    def _learned_rates(rows: Dict[str, dict], plan: List[SegmentPlan]) -> Dict[str, List[float]]:
+        """Pace (letters per second at normal speed) of the lines each voice has already spoken here that
+        passed the check: the yardstick for the next line of that voice, once there are enough of them."""
+        voice_of = {p.id: p.voice_id for p in plan}
+        learned: Dict[str, List[float]] = {}
+        for sid, row in rows.items():
+            qa = row.get("qa") or {}
+            rate = (qa.get("metrics") or {}).get("normalized_rate")
+            if rate and qa.get("status") in (audio_qa.OK, audio_qa.WARN) and sid in voice_of:
+                learned.setdefault(voice_of[sid], []).append(float(rate))
+        return learned
+
+    def _check(self, project: dict, item: SegmentPlan, result, learned: Dict[str, List[float]]):
+        spec = self.registry.get(item.voice_id)
+        return audio_qa.check_line(
+            result.wav, spoken_text=result.spoken, speech_seconds=result.speech_seconds,
+            gap_seconds=result.gap_seconds, speed=item.prosody.speed, language=project["language"],
+            voice_rate=getattr(spec, "chars_per_second", None), learned=learned.get(item.voice_id, []),
+            unknown_english=result.unknown_english, digits_left=result.digits_left)
+
+    def _synthesize_one(self, engine: TTSEngine, project: dict, item: SegmentPlan, failures: list,
+                        learned: Optional[Dict[str, List[float]]] = None) -> bool:
         project_id = project["id"]
-        try:
-            result = synthesize_segment(engine, self.processor, item.text, project["language"], item.prosody,
-                                        item.direction)
-        except (TTSUnavailableError, FFmpegNotFoundError):
-            raise
-        except (TTSSynthesisError, AudioProcessingError, EmptyTextError) as exc:
-            audio_repo.save_failure(self.conn, project_id, item.id, item.scene_id, item.position, str(exc))
-            failures.append({"segment_id": item.id, "error": str(exc)})
-            return False
+        learned = learned if learned is not None else {}
+        speech = self._speech(project)
+        # A line that fails the audio check is made once more, because a model can simply have a bad run.
+        # A voice that costs credits is not: the second try would be paid for.
+        metered = getattr(engine, "estimate_credits", None) is not None
+        attempts = 0
+        while True:
+            attempts += 1
+            try:
+                result = synthesize_segment(engine, self.processor, item.text, project["language"], item.prosody,
+                                            item.direction, speech)
+            except (TTSUnavailableError, FFmpegNotFoundError):
+                raise
+            except (TTSSynthesisError, AudioProcessingError, EmptyTextError) as exc:
+                audio_repo.save_failure(self.conn, project_id, item.id, item.scene_id, item.position, str(exc))
+                failures.append({"segment_id": item.id, "error": str(exc)})
+                return False
+            checked = self._check(project, item, result, learned)
+            if checked.status == audio_qa.FAIL and attempts == 1 and not metered:
+                continue
+            break
+        qa = {**checked.to_dict(), "attempts": attempts}
         write_atomic(self.segment_path(project_id, item.id), result.wav)
         audio_repo.save_audio(
             self.conn, project_id, item.id, item.scene_id, item.position,
             audio_hash=item.audio_hash, audio_path=f"segments/{item.id}.wav",
             duration_seconds=round(result.duration, 3),
-            chunks=[{"text": c.text, "start": c.start, "end": c.end} for c in result.chunks],
+            chunks=[{"text": c.text, "start": c.start, "end": c.end} for c in result.chunks], qa=qa,
         )
+        rate = (qa["metrics"] or {}).get("normalized_rate")
+        if rate and qa["status"] in (audio_qa.OK, audio_qa.WARN):
+            learned.setdefault(item.voice_id, []).append(float(rate))
         return True
 
     def _prune(self, project_id: str, rows: Dict[str, dict], plan: List[SegmentPlan]) -> None:
@@ -367,7 +460,8 @@ class VoiceService:
             if estimate is None:
                 continue
             text = normalize_text(item.text, project["language"])
-            cost = sum(estimate(chunk, item.direction) for chunk in chunk_text(text, engine.max_chars))
+            speech = self._speech(project)
+            cost = sum(estimate(speech.apply(chunk), item.direction) for chunk in chunk_text(text, engine.max_chars))
             by_voice[item.voice_id] = round(by_voice.get(item.voice_id, 0.0) + cost, 2)
             pending += 1
         total = round(sum(by_voice.values()), 2)

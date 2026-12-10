@@ -87,3 +87,23 @@ def format_srt(cues: Iterable[Cue]) -> str:
         for cue in cues
     ]
     return "\n".join(blocks)
+
+
+def word_timings(text: str, start: float, end: float) -> List[tuple]:
+    """(word, start, end) for each word of a cue. The cue's time is shared by letter count.
+
+    A local voice does not say when each word is spoken, so this is an estimate: close for an even pace,
+    off where the voice stretches one word. (Forced alignment against the audio would be exact; it is not
+    available here.) The times always add up to the cue's own start and end.
+    """
+    words = text.split()
+    if not words or end <= start:
+        return []
+    weights = [max(len(word), 1) for word in words]
+    total = sum(weights)
+    result, cursor = [], start
+    for number, (word, weight) in enumerate(zip(words, weights)):
+        stop = end if number == len(words) - 1 else cursor + (end - start) * weight / total
+        result.append((word, cursor, stop))
+        cursor = stop
+    return result

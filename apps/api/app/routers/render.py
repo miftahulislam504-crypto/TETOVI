@@ -26,6 +26,7 @@ from app.tts.registry import VoiceRegistry
 from app.visual_engine.raster import FrameRasterizer
 from app.visual_engine.service import VisualService
 from app.voice_engine.audio import AudioProcessor
+from app.voice_engine.pronunciation import get_store as get_pronunciation_store
 from app.voice_engine.service import VoiceService
 
 logger = logging.getLogger(__name__)
@@ -35,12 +36,13 @@ router = APIRouter(tags=["render"])
 def _config(settings: Settings) -> RenderConfig:
     return RenderConfig(render_dir=settings.render_dir, exports_dir=settings.exports_dir, music_dir=settings.music_dir,
                         fonts_dir=settings.fonts_dir, ffmpeg=settings.ffmpeg_path, workers=settings.render_workers,
-                        github=settings.github)
+                        github=settings.github, sfx_dir=settings.sfx_dir)
 
 
 def _build_service(conn: sqlite3.Connection, settings: Settings, registry: VoiceRegistry,
                    processor: AudioProcessor, rasterizer: FrameRasterizer) -> RenderService:
-    voice = VoiceService(conn, registry, processor, settings.audio_dir)
+    voice = VoiceService(conn, registry, processor, settings.audio_dir,
+                         pronunciation=get_pronunciation_store(settings.pronunciation_path))
     visual = VisualService(conn, settings.frames_dir, rasterizer)
     return RenderService(conn, voice, visual, _config(settings))
 

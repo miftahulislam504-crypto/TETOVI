@@ -9,7 +9,8 @@ from typing import Dict, List, Optional, Tuple
 
 PARALLAX: Dict[str, float] = {"sky": 0.15, "far": 0.35, "mid": 0.65, "ground": 1.0, "characters": 1.0, "fore": 1.25}
 
-TRANSITION_SECONDS = {"cut": 0.0, "fade": 0.6, "dissolve": 0.9, "slide": 0.7}
+# whip, zoom and flash (Phase 13.4): a quick sideways whip, a push into the next picture, and a white flash for a memory
+TRANSITION_SECONDS = {"cut": 0.0, "fade": 0.6, "dissolve": 0.9, "slide": 0.7, "whip": 0.3, "zoom": 0.55, "flash": 0.7}
 MAX_TRANSITION_SHARE = 0.35  # of the scene length
 
 # amplitude (px) and period (s) of the slow breathing movement of a standing character

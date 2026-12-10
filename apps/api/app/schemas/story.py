@@ -5,7 +5,7 @@ that later phases (voice, visuals, timeline, render package) consume. Any LLM
 output must pass through `Story.model_validate` before it is stored or used.
 """
 from enum import Enum
-from typing import Annotated, Dict, List, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -59,7 +59,14 @@ class Transition(str, Enum):
     FADE = "fade"
     DISSOLVE = "dissolve"
     SLIDE = "slide"
+    # Phase 13.4: chosen by the person in the storyboard, never by the language model (see LLM_TRANSITIONS)
+    WHIP = "whip"
+    ZOOM = "zoom"
+    FLASH = "flash"
 
+
+# The transitions the language model may choose from. The others are for the person to pick.
+LLM_TRANSITIONS = (Transition.CUT, Transition.FADE, Transition.DISSOLVE, Transition.SLIDE)
 
 LanguageField = Annotated[Language, BeforeValidator(_normalize_enum_text)]
 EmotionField = Annotated[Emotion, BeforeValidator(_normalize_enum_text)]
@@ -86,6 +93,10 @@ class Character(StoryModel):
     clothing: str = Field(default="", max_length=300)
     colors: List[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=8)
     distinctive_features: str = Field(default="", max_length=300)
+    # Phase 12.3: kept so a voice can be suggested. "unknown" means the story does not say; it is never guessed
+    # from the look of the character. Storyboards saved before this field simply read "unknown".
+    gender: Literal["male", "female", "unknown"] = "unknown"
+    age_group: Literal["child", "teen", "adult", "elder", "unknown"] = "unknown"
 
 
 class DialogueLine(StoryModel):

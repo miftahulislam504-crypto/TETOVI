@@ -12,12 +12,23 @@ export type Executor = "local" | "github";
 
 export interface RenderSettings {
   subtitles: SubtitleMode;
+  /** Burned subtitles light up word by word (the times are shared by letter count). */
+  subtitle_highlight: boolean;
   music: MusicMode;
   music_file: string | null;
   music_volume: number;
   ambience: boolean;
   ambience_volume: number;
   character_motion: CharacterMotion;
+  /** Sounds named in each scene's `sfx` list, from approved CC0 files in assets/sfx. Off by default. */
+  sound_effects: boolean;
+  effects_volume: number;
+  /** Phase 13: characters walk in and out, the mood changes over a scene, symbol bubbles, a punch-in opening and a slower ending. */
+  polish: boolean;
+  /** The project's title over the first seconds (drawn through the subtitle font). */
+  title_card: boolean;
+  /** A closing message in the person's own words over the last seconds; empty for none. */
+  end_card_text: string;
 }
 
 /** Only the fields sent are changed. */
@@ -53,6 +64,34 @@ export interface RenderVideo {
   bytes: number;
 }
 
+/** What was measured on the finished mix. A video is inside the target when it is within the tolerance of the
+ *  target loudness and its true peak is at or under the limit. */
+export interface Loudness {
+  target_lufs: number;
+  tolerance_lu: number;
+  true_peak_limit_dbtp: number;
+  lufs: number | null;
+  true_peak_dbtp: number | null;
+  within_target: boolean;
+  note: string;
+}
+
+export type QaStatus = "pass" | "fail" | "skipped";
+
+export interface QaCheck {
+  /** format, duration, loudness, motion, frames or captions. */
+  key: string;
+  status: QaStatus;
+  ok: boolean;
+  message: string;
+}
+
+/** The automatic report on the finished file. It never stops a render; "skipped" is not a pass. */
+export interface QaReport {
+  passed: boolean;
+  checks: QaCheck[];
+}
+
 export interface RenderJob {
   id: string;
   project_id: string;
@@ -73,6 +112,10 @@ export interface RenderJob {
   render_hash: string;
   files: RenderFile[];
   video: RenderVideo | null;
+  /** Null for renders made before the mix was measured. */
+  loudness: Loudness | null;
+  /** Null for renders made before the automatic report existed. */
+  qa: QaReport | null;
   /** The run's page on GitHub, once the workflow has started. */
   github_run_url: string | null;
 }
@@ -168,6 +211,12 @@ export interface RenderOverview {
   github: GitHubSummary;
   settings: RenderSettings;
   music_files: string[];
+  /** Audio files in assets/music that may not be used, and why (no CC0 record, not approved yet, changed). */
+  music_blocked: Record<string, string>;
+  /** Sound-effect ids that have an approved CC0 file. */
+  sfx_available: string[];
+  /** Files in assets/sfx that may not be used, and why. */
+  sfx_blocked: Record<string, string>;
   ambience_labels: Record<string, string>;
   qualities: QualityInfo[];
   default_quality: QualityId;

@@ -3,15 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { EmotionPanel } from "@/components/emotion-panel";
 import { ProgressLine } from "@/components/progress-line";
+import { SpeechPanel } from "@/components/speech-panel";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/fields";
+import { VoiceTestPanel } from "@/components/voice-test-panel";
 import { api, files } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { humanize } from "@/lib/format";
 import type { Project, ProjectInput } from "@/types/project";
 import type {
   CastMember,
+  CastSuggestion,
   EmotionModel,
+  EnglishWords,
+  QaStatus,
   SceneVoice,
   SceneVoiceStatus,
   SegmentOverrides,
@@ -37,6 +42,35 @@ const SCENE_STATUS: Record<SceneVoiceStatus, string> = {
   failed: "Failed",
 };
 
+const QA_LABEL: Record<QaStatus, string> = {
+  ok: "Sounds fine",
+  warn: "Check this line",
+  fail: "Problem",
+};
+
+function QaNote({ segment }: { segment: VoiceSegment }) {
+  const qa = segment.qa;
+  if (segment.status !== "ready" || !qa || (qa.status === "ok" && qa.issues.length === 0)) return null;
+  return (
+    <div role={qa.status === "fail" ? "alert" : "status"} className="space-y-1 border border-neutral-300 px-4 py-3 text-sm">
+      <p className="font-medium">
+        {QA_LABEL[qa.status]}
+        {qa.attempts && qa.attempts > 1 ? ", made twice" : ""}
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-neutral-700">
+        {qa.issues.map((issue) => (
+          <li key={issue.code}>{issue.message}</li>
+        ))}
+      </ul>
+      {qa.basis === "default" ? (
+        <p className="text-neutral-500">
+          This voice's normal pace is only a guess so far, so pace problems are shown as warnings.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function seconds(value: number | null): string {
   return value === null ? "" : `${value.toFixed(1)} s`;
 }
@@ -45,19 +79,54 @@ function sceneVersion(scene: SceneVoice): string {
   return [scene.duration_seconds, ...scene.segments.map((s) => s.audio_version)].join("-");
 }
 
+const GENDER_WORD = { male: "Male", female: "Female", unknown: "" } as const;
+const AGE_WORD = { child: "child", teen: "teenager", adult: "adult", elder: "elder", unknown: "" } as const;
+
+function describeMember(member: CastMember): string {
+  const parts = [GENDER_WORD[member.gender], AGE_WORD[member.age_group]].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : "Gender and age not set";
+}
+
 function CastPanel({
+  projectId,
   cast,
   voices,
   disabled,
   onChoose,
+  onApply,
 }: {
+  projectId: string;
   cast: CastMember[];
   voices: VoiceInfo[];
   disabled: boolean;
   onChoose: (characterId: string, voiceId: string) => void;
+  onApply: (assignments: Record<string, string>) => void;
 }) {
+  const [suggestions, setSuggestions] = useState<CastSuggestion[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
   const speaking = cast.filter((member) => member.lines > 0);
   if (speaking.length === 0) return null;
+
+  const byCharacter = new Map((suggestions ?? []).map((item) => [item.character_id, item]));
+  const labelOf = (id: string) => voices.find((voice) => voice.id === id)?.label ?? id;
+  const usable = speaking.flatMap((member) => {
+    const item = byCharacter.get(member.character_id);
+    return item?.voice_id && item.voice_id !== member.voice_id ? [[member.character_id, item.voice_id] as const] : [];
+  });
+
+  async function suggest() {
+    setAsking(true);
+    setAskError(null);
+    try {
+      setSuggestions(await api.getCastSuggestion(projectId));
+    } catch (err) {
+      setAskError(err instanceof Error ? err.message : "The voices could not be suggested.");
+    } finally {
+      setAsking(false);
+    }
+  }
+
   return (
     <section className="space-y-4" aria-labelledby="cast-heading">
       <div className="space-y-1">
@@ -69,16 +138,62 @@ function CastPanel({
           narrator. Changing a voice marks only that character&apos;s lines as outdated.
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" size="sm" disabled={disabled || asking} onClick={() => void suggest()}>
+          {asking ? "Looking" : "Suggest voices"}
+        </Button>
+        {usable.length > 0 ? (
+          <Button size="sm" disabled={disabled} onClick={() => onApply(Object.fromEntries(usable))}>
+            Use all suggestions
+          </Button>
+        ) : null}
+      </div>
+      <p className="max-w-prose text-sm text-neutral-500">
+        A suggestion uses only the gender and age set on each character and on each voice. Nothing is guessed, and
+        nothing changes until you press Use.
+      </p>
+      {askError ? (
+        <p role="alert" className="border border-black px-4 py-3 text-sm">
+          {askError}
+        </p>
+      ) : null}
       <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
         {speaking.map((member) => {
           const known = member.voice_id === null || voices.some((voice) => voice.id === member.voice_id);
+          const item = byCharacter.get(member.character_id);
           return (
-            <li key={member.character_id} className="grid gap-3 py-4 sm:grid-cols-[1fr_minmax(0,20rem)] sm:items-center">
-              <div>
+            <li key={member.character_id} className="grid gap-3 py-4 sm:grid-cols-[1fr_minmax(0,20rem)] sm:items-start">
+              <div className="space-y-1">
                 <p className="font-medium">{member.name}</p>
                 <p className="text-sm text-neutral-500">
-                  {member.lines} {member.lines === 1 ? "line" : "lines"}
+                  {member.lines} {member.lines === 1 ? "line" : "lines"}. {describeMember(member)}
                 </p>
+                {item ? (
+                  <div className="space-y-2 text-sm">
+                    {item.voice_id ? (
+                      <>
+                        <p>
+                          Suggested: <span className="font-medium">{labelOf(item.voice_id)}</span>. {item.reason}
+                          {item.shared_with.length > 0 ? ` Shared with ${item.shared_with.join(", ")}.` : ""}
+                        </p>
+                        {item.voice_id !== member.voice_id ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={disabled}
+                            onClick={() => onChoose(member.character_id, item.voice_id as string)}
+                          >
+                            Use this voice
+                          </Button>
+                        ) : (
+                          <p className="text-neutral-500">Already in use.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p>No suggestion. {item.reason}</p>
+                    )}
+                  </div>
+                ) : null}
               </div>
               <Select
                 aria-label={`Voice for ${member.name}`}
@@ -243,6 +358,11 @@ function SegmentRow({
         </p>
       </div>
       <p className="font-serif leading-relaxed text-neutral-900">{segment.text}</p>
+      {segment.spoken ? (
+        <p className="text-sm text-neutral-600">
+          <span className="font-medium">Said as:</span> <span lang="bn">{segment.spoken}</span>
+        </p>
+      ) : null}
       {segment.status === "failed" && segment.error ? (
         <p role="alert" className="border border-black px-4 py-3 text-sm">
           {segment.error}
@@ -256,6 +376,7 @@ function SegmentRow({
           src={files.segmentAudio(projectId, segment.id, segment.audio_version)}
         />
       ) : null}
+      <QaNote segment={segment} />
       {adjusting ? (
         <SegmentAdjust
           segment={segment}
@@ -297,8 +418,9 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
   const [segmentBusy, setSegmentBusy] = useState(false);
   const [castBusy, setCastBusy] = useState(false);
   const [emotionBusy, setEmotionBusy] = useState(false);
+  const [speechBusy, setSpeechBusy] = useState(false);
 
-  const busy = progress !== null || savingVoice || segmentBusy || castBusy || emotionBusy;
+  const busy = progress !== null || savingVoice || segmentBusy || castBusy || emotionBusy || speechBusy;
   const names = new Map(project.storyboard?.characters.map((c) => [c.id, c.name]) ?? []);
 
   useEffect(() => {
@@ -375,6 +497,23 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
     }
   }
 
+  /** Several characters at once, as the suggestion offers; everyone else keeps the voice they have. */
+  async function applyCast(assignments: Record<string, string>) {
+    if (!state) return;
+    setError(null);
+    setCastBusy(true);
+    const chosen: Record<string, string | null> = {};
+    for (const member of state.cast) if (member.voice_id) chosen[member.character_id] = member.voice_id;
+    Object.assign(chosen, assignments);
+    try {
+      setState(await api.setVoiceCast(projectId, chosen));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The character voices could not be saved.");
+    } finally {
+      setCastBusy(false);
+    }
+  }
+
   async function chooseEmotionModel(model: EmotionModel) {
     setError(null);
     setEmotionBusy(true);
@@ -384,6 +523,26 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
       setError(err instanceof Error ? err.message : "The emotion model could not be saved.");
     } finally {
       setEmotionBusy(false);
+    }
+  }
+
+  async function chooseEnglishWords(policy: EnglishWords) {
+    setError(null);
+    setSpeechBusy(true);
+    try {
+      setState(await api.setEnglishWords(projectId, policy));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The setting could not be saved.");
+    } finally {
+      setSpeechBusy(false);
+    }
+  }
+
+  async function reloadState() {
+    try {
+      setState(await api.getVoiceState(projectId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The voice state could not be loaded.");
     }
   }
 
@@ -479,7 +638,7 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
               </p>
             ) : !selected.verified ? (
               <p className="font-medium text-black">
-                This voice has not passed the benchmark. Check its pronunciation before using it in a video.
+                This voice is not verified yet. Listen to it in Test a voice below, and check its pronunciation before using it in a video.
               </p>
             ) : null}
             {selected.native_emotion ? (
@@ -489,7 +648,31 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
           </div>
         ) : null}
 
-        <CastPanel cast={state.cast} voices={languageVoices} disabled={busy || voices === null} onChoose={(id, voice) => void chooseCastVoice(id, voice)} />
+        <CastPanel
+          projectId={projectId}
+          cast={state.cast}
+          voices={languageVoices}
+          disabled={busy || voices === null}
+          onChoose={(id, voice) => void chooseCastVoice(id, voice)}
+          onApply={(assignments) => void applyCast(assignments)}
+        />
+
+        <VoiceTestPanel
+          voices={languageVoices}
+          preferredId={project.voice_id}
+          disabled={busy || voices === null}
+          onRated={() => void api.listVoices().then(setVoices).catch((err: Error) => setError(err.message))}
+        />
+
+        {project.language === "bn" ? (
+          <SpeechPanel
+            projectId={projectId}
+            policy={state.english_words}
+            disabled={busy}
+            onPolicyChange={(policy) => void chooseEnglishWords(policy)}
+            onDictionarySaved={() => void reloadState()}
+          />
+        ) : null}
 
         <EmotionPanel
           projectId={projectId}
@@ -517,6 +700,15 @@ export function VoiceStudio({ project, onProjectChange }: Props) {
         {blocker ? <p className="text-sm text-neutral-600">{blocker}</p> : null}
         {state.total_duration_seconds !== null ? (
           <p className="text-sm text-neutral-600">Total narration length {seconds(state.total_duration_seconds)}.</p>
+        ) : null}
+        {state.qa_summary.fail + state.qa_summary.warn > 0 ? (
+          <p role="status" className="border border-neutral-300 px-4 py-3 text-sm">
+            Audio check:{" "}
+            {state.qa_summary.fail > 0 ? `${state.qa_summary.fail} line(s) with a problem` : ""}
+            {state.qa_summary.fail > 0 && state.qa_summary.warn > 0 ? ", " : ""}
+            {state.qa_summary.warn > 0 ? `${state.qa_summary.warn} to check` : ""}. Listen to them below; a line
+            that sounds wrong can be generated again.
+          </p>
         ) : null}
 
         {progress ? <ProgressLine label={progress} /> : null}

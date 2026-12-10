@@ -10,7 +10,7 @@ export const TIMES_OF_DAY = ["dawn", "morning", "afternoon", "evening", "night",
 export const CAMERA_MOVES = [
   "static", "pan_left", "pan_right", "zoom_in", "zoom_out", "tilt_up", "tilt_down",
 ] as const;
-export const TRANSITIONS = ["cut", "fade", "dissolve", "slide"] as const;
+export const TRANSITIONS = ["cut", "fade", "dissolve", "slide", "whip", "zoom", "flash"] as const;
 
 export type Emotion = (typeof EMOTIONS)[number];
 export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
@@ -27,7 +27,13 @@ export interface Character {
   clothing: string;
   colors: string[];
   distinctive_features: string;
+  /** Kept from the Story Card so a voice can be suggested; "unknown" means the story does not say. */
+  gender: Gender;
+  age_group: AgeGroup;
 }
+
+export type Gender = "male" | "female" | "unknown";
+export type AgeGroup = "child" | "teen" | "adult" | "elder" | "unknown";
 
 export interface DialogueLine {
   character_id: string;

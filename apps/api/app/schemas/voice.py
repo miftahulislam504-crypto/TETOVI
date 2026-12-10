@@ -18,6 +18,45 @@ class VoiceOut(BaseModel):
     available: bool
     detail: str = ""
     native_emotion: bool = False  # the voice acts the emotion itself, so speed and pitch are not bent
+    chars_per_second: Optional[float] = None  # letters per second at normal speed, when measured (Phase 12.4)
+    gender: str = ""  # female | male | neutral, when known (Phase 12.3)
+    age: str = ""     # child | young | adult | older, when known
+    # Phase 12.2: a voice becomes verified by the config flag or by a listening rating of 4 or more.
+    verified_by: str = ""  # "config" | "listening test" | "" (not verified)
+    rating: Optional[int] = None
+    rating_note: str = ""
+    rating_outdated: bool = False  # the voice's model or settings changed after it was rated
+
+
+class VoiceTestLineOut(BaseModel):
+    number: int
+    text: str
+    ready: bool  # the sample for this line has been made with the voice as it is now
+
+
+class VoiceTestOut(BaseModel):
+    voice_id: str
+    label: str
+    lines: List[VoiceTestLineOut]
+    can_verify: bool  # false for development placeholder tones
+    rating: Optional[int] = None
+    note: str = ""
+    rating_outdated: bool = False
+    verified_score: int = 4
+    verified: bool = False
+
+
+class VoiceTestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    allow_credits: bool = False  # a metered voice (ElevenLabs) is only tested when this is true
+
+
+class VoiceRatingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    score: int = Field(ge=1, le=5)
+    note: str = Field(default="", max_length=300)
 
 
 class VoiceListOut(BaseModel):
@@ -58,6 +97,8 @@ class SegmentOut(BaseModel):
     prosody: ProsodyOut
     overrides: dict = Field(default_factory=dict)
     chunks: List[ChunkOut] = Field(default_factory=list)
+    spoken: Optional[str] = None  # the text the voice was given, when it differs from `text` (Phase 12.1)
+    qa: Optional[dict] = None     # the audio check of a ready line (Phase 12.4)
 
 
 class SceneVoiceOut(BaseModel):
@@ -74,6 +115,17 @@ class CastMemberOut(BaseModel):
     lines: int  # lines of dialogue this character speaks in the storyboard
     voice_id: Optional[str] = None  # the voice chosen for this character, if any
     effective_voice_id: Optional[str] = None  # the voice that really speaks: the choice, else the project's
+    gender: str = "unknown"      # male | female | unknown, from the story (Phase 12.3)
+    age_group: str = "unknown"   # child | teen | adult | elder | unknown
+
+
+class CastSuggestionOut(BaseModel):
+    """A proposed voice for one character (Phase 12.3). Nothing is saved until the person saves the cast."""
+    character_id: str
+    name: str
+    voice_id: Optional[str] = None  # null: no voice could be matched, `reason` says why
+    reason: str
+    shared_with: List[str] = Field(default_factory=list)  # who else has the same voice, when voices ran out
 
 
 class VoiceStateOut(BaseModel):
@@ -83,6 +135,8 @@ class VoiceStateOut(BaseModel):
     scenes: List[SceneVoiceOut]
     cast: List[CastMemberOut] = Field(default_factory=list)
     emotion_model: str = "basic"  # basic | contextual (see docs/voice-engine.md)
+    english_words: str = "phonetic"  # phonetic | as_is (Phase 12.1)
+    qa_summary: Dict[str, int] = Field(default_factory=dict)  # ok / warn / fail / unchecked lines (Phase 12.4)
 
 
 class GenerateVoiceRequest(BaseModel):
@@ -129,6 +183,24 @@ class SetEmotionModelRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     emotion_model: str = Field(min_length=1, max_length=20)
+
+
+class SetEnglishWordsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    english_words: str = Field(min_length=1, max_length=20)
+
+
+class PronunciationIn(BaseModel):
+    """The whole dictionary: written word or phrase -> how it is spelled so the voice says it right."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entries: Dict[str, str] = Field(default_factory=dict, max_length=2000)
+
+
+class PronunciationOut(BaseModel):
+    entries: Dict[str, str]
 
 
 class CreditsOut(BaseModel):

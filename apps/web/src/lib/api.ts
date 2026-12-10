@@ -8,7 +8,6 @@ import type {
   StoryboardCheck,
   StoryStats,
 } from "@/types/project";
-import type { CodespaceStatus, CodespaceStopResult } from "@/types/codespace";
 import type { SystemCheckReport } from "@/types/system";
 import type { Character, Scene } from "@/types/story";
 import type {
@@ -22,13 +21,17 @@ import type { Batch, BatchInput, BatchSummary } from "@/types/batch";
 import type { Executor, GitHubCheck, QualityId, RenderJob, RenderOverview, RenderSettingsPatch } from "@/types/render";
 import type { ProjectFromTemplate, ProjectTemplate, UseTemplateInput } from "@/types/template";
 import type {
+  CastSuggestion,
   Credits,
   EmotionModel,
+  EnglishWords,
+  PronunciationEntries,
   GenerateVoiceResponse,
   SegmentOverrides,
   VoiceCredits,
   VoiceList,
   VoiceState,
+  VoiceTest,
 } from "@/types/voice";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -100,10 +103,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<LlmHealth>("/api/health"),
   systemCheck: () => request<SystemCheckReport>("/api/system-check"),
-  codespaceStatus: () => request<CodespaceStatus>("/api/codespace"),
-  /** Stops the Codespace the API runs in. Without `force` the API refuses (409) while work would be lost. */
-  stopCodespace: (force = false) =>
-    request<CodespaceStopResult>("/api/codespace/stop", { method: "POST", body: JSON.stringify({ force }) }),
   listProjects: () => request<ProjectSummary[]>("/api/projects"),
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   createProject: (input: ProjectInput) =>
@@ -117,10 +116,17 @@ export const api = {
   cancelJob: (jobId: string) => request<Job>(`/api/generation-jobs/${jobId}/cancel`, { method: "POST" }),
   activeJobs: (projectId: string, kind?: string) =>
     request<Job[]>(`/api/projects/${projectId}/generation-jobs${kind ? `?kind=${kind}` : ""}`),
-  vocabulary: () => request<Record<string, { id: string; label: string }[]>>("/api/vocabulary"),
+  vocabulary: () => request<Record<string, { id: string; label: string; art: "exact" | "close" | "none" }[]>>("/api/vocabulary"),
   storyStats: (id: string) => request<StoryStats>(`/api/projects/${id}/story-stats`),
   updateScene: (id: string, scene: Scene) =>
     request<Project>(`/api/projects/${id}/scenes/${scene.id}`, { method: "PUT", body: JSON.stringify(scene) }),
+  /** Phase 14: add a scene with your own narration, after another scene (or at the end). */
+  addScene: (id: string, body: { narration: string; title?: string; after?: string | null }) =>
+    request<Project>(`/api/projects/${id}/scenes`, { method: "POST", body: JSON.stringify(body) }),
+  deleteScene: (id: string, sceneId: string) =>
+    request<Project>(`/api/projects/${id}/scenes/${sceneId}`, { method: "DELETE" }),
+  moveScene: (id: string, sceneId: string, direction: "up" | "down") =>
+    request<Project>(`/api/projects/${id}/scenes/${sceneId}/move`, { method: "POST", body: JSON.stringify({ direction }) }),
   updateCharacter: (id: string, character: Character) =>
     request<Project>(`/api/projects/${id}/characters/${character.id}`, {
       method: "PUT",
@@ -156,7 +162,35 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ emotion_model: emotionModel }),
     }),
+  setEnglishWords: (id: string, englishWords: EnglishWords) =>
+    request<VoiceState>(`/api/projects/${id}/voice/english-words`, {
+      method: "PUT",
+      body: JSON.stringify({ english_words: englishWords }),
+    }),
+  getPronunciation: () => request<{ entries: PronunciationEntries }>("/api/voice/pronunciation"),
+  /** Replaces the whole dictionary. Lines whose spoken form changes become outdated. */
+  savePronunciation: (entries: PronunciationEntries) =>
+    request<{ entries: PronunciationEntries }>("/api/voice/pronunciation", {
+      method: "PUT",
+      body: JSON.stringify({ entries }),
+    }),
   /** What generating the pending lines would cost on a metered voice, and what is left. */
+  /** A proposed voice for each character, from the gender and age in the story. Saves nothing. */
+  getCastSuggestion: (id: string) => request<CastSuggestion[]>(`/api/projects/${id}/voice/cast-suggestion`),
+  getVoiceTest: (voiceId: string) => request<VoiceTest>(`/api/voices/${encodeURIComponent(voiceId)}/test`),
+  /** Speaks the three test lines. A metered voice needs allowCredits. */
+  makeVoiceTest: (voiceId: string, allowCredits = false) =>
+    request<VoiceTest>(`/api/voices/${encodeURIComponent(voiceId)}/test`, {
+      method: "POST",
+      body: JSON.stringify({ allow_credits: allowCredits }),
+    }),
+  rateVoice: (voiceId: string, score: number, note: string) =>
+    request<VoiceTest>(`/api/voices/${encodeURIComponent(voiceId)}/rating`, {
+      method: "PUT",
+      body: JSON.stringify({ score, note }),
+    }),
+  clearVoiceRating: (voiceId: string) =>
+    request<VoiceTest>(`/api/voices/${encodeURIComponent(voiceId)}/rating`, { method: "DELETE" }),
   getVoiceCredits: (id: string) => request<VoiceCredits>(`/api/projects/${id}/voice/credits`),
   /** Copies the number from the voice service's own dashboard into this machine's count. */
   setCreditsUsed: (used: number) =>
@@ -211,6 +245,9 @@ export const files = {
     `${API_URL}/api/projects/${id}/voice/segments/${segmentId}/audio?v=${version ?? ""}`,
   sceneAudio: (id: string, sceneId: string, version: string) =>
     `${API_URL}/api/projects/${id}/voice/scenes/${sceneId}/audio?v=${version}`,
+  /** One of the three test lines of a voice. `version` changes when the lines are made again. */
+  voiceTest: (voiceId: string, number: number, version: string) =>
+    `${API_URL}/api/voices/${encodeURIComponent(voiceId)}/test/${number}/audio?v=${encodeURIComponent(version)}`,
   subtitles: (id: string) => `${API_URL}/api/projects/${id}/subtitles.srt`,
   /** `progress` 0 is the start of the camera move and 1 the end; `animated` is a looping preview. */
   frameSvg: (id: string, sceneId: string, options: { progress?: number; animated?: boolean; version: string }) =>

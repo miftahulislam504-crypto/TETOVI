@@ -1,10 +1,10 @@
 """Request and response models for projects and generation jobs."""
 from enum import Enum
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.story import Language, Story
+from app.schemas.story import Language, SceneId, Story
 
 
 class AspectRatio(str, Enum):
@@ -98,3 +98,19 @@ class ApproveBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     accept_problems: bool = False
+
+
+class NewSceneBody(BaseModel):
+    """A scene the person adds by hand (Phase 14). The words are theirs: the program writes none of them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    narration: str = Field(min_length=1, max_length=2000)
+    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    after: Optional[SceneId] = None  # the scene it goes after; none puts it at the end
+
+
+class MoveSceneBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    direction: Literal["up", "down"]

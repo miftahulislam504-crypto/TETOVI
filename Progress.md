@@ -675,17 +675,332 @@ Gate এখন শুধু যা আগে থেকে ছিল তাই �
 বদলানো (ছোট, নির্দিষ্ট): `schemas/story.py` (+ঐচ্ছিক `direction`), `schemas/project.py` (stats-এ নতুন field), `story_engine/{analysis_job,analyzer,gate,llm_schema}.py`, `llm/{base,ollama,suitability}.py`, `routers/{projects,storyboard,health}.py`, `system_check.py`, `config.py`, `deps.py`, `main.py`, web-এর `scene-editor.tsx`, `storyboard-view.tsx`, `llm-status.tsx`, `projects/[id]/page.tsx`, `lib/api.ts`, `types/{story,project,system}.ts`, `.env.example`, `.gitignore`, `README.md`।
 `analyzer.py`-এর একমাত্র বদল: পুরোনো one-call মডেলকে `direction` field চাওয়া থেকে আটকানো (নইলে schema তাকে বাধ্যতামূলক করে দিত)।
 
+
+## Phase 11 — Scene Graph, Asset Kit ও Resolver: প্রথম অংশ (২০২৬-১২-০৫)
+
+আপডেট প্ল্যান v2.3-এর Phase 11, **প্ল্যানের "ভেতরের ক্রম" মেনে প্রথম দুই ধাপ**: (১) ভুল দেখা যায়: Scene Graph, Resolver, Coverage Report, Approve gate; (২) Golden Story ও কথোপকথনের জন্য ন্যূনতম asset। নিয়ম মানা হয়েছে: বিদ্যমান কাঠামোয় কাজ (পুরোনো keyword পথ ও পুরোনো storyboard অক্ষত), কাজ-করা module নতুন করে লেখা নয় (নতুন কাজ নতুন ফাইলে; পুরোনো ফাইলে ছোট নির্দিষ্ট বদল, নিচে তালিকা), শুধু Phase 11-এর কাজ।
+
+### সারাংশ: কী চালানো হয়েছে, কী হয়নি
+
+| ধাপ | অবস্থা | প্রমাণ |
+| --- | --- | --- |
+| 11.1 Scene Graph v1 | **সম্পন্ন** (`uid` এখনও scene id থেকে তৈরি, আলাদা করে জমানো নয়) | `schemas/scene_graph.py` (Pydantic), `visual_engine/scene_graph.py`, `GET /api/projects/{id}/scene-graph`; Appendix A-র সব field |
+| 11.2 বন্ধ শব্দভান্ডার | **আগেই ছিল (Phase 10)**; এবার ছবির সঙ্গে জোড়া | `visual_engine/registry.py`: প্রতিটি id `exact` / `close` / `none`; `/api/vocabulary` এখন `art` দেখায় |
+| 11.3 Resolver (confidence) | **সম্পন্ন ও যাচাইকৃত** | `visual_engine/resolver.py`; ডিফল্ট `field` আর বসে না; 0.6-এর নিচে `unresolved` |
+| 11.4 Coverage Report (UI) | **সম্পন্ন; ফোনের মাপে headless Chromium-এ যাচাই** | scene-কার্ডে chip (সবুজ/হলুদ/লাল, সঙ্গে লেখা), লাল জায়গায় এক ট্যাপে বিকল্প, প্রকল্পের সারাংশ; Approve gate-এ যুক্ত |
+| 11.5 Asset Kit v1 | **আংশিক**: ন্যূনতম + কথোপকথনের জায়গা সম্পন্ন; পুরো তালিকা নয় | নিচের টেবিল |
+| 11.6 Character Studio | **করা হয়নি** | character sheet, wardrobe slot, ভিড়/extras, rig-এর বাকি অংশ (পেছন ফেরা, পাশ-মুখ) |
+| 11.7 Shot planner | **করা হয়নি** | scene-এর `shot` ট্যাগ গ্রাফে আছে, কিন্তু একাধিক shot-এ ভাগ ও framing-বৈচিত্র্য নেই |
+| 11.8 Tier 2 AI background | **করা হয়নি** (প্ল্যানে ডিফল্ট বন্ধ, provider অনির্ধারিত) | |
+| 11.9 License register | **নতুন কিছু লাগেনি** | নতুন সব ছবি কোডে আঁকা; কোনো বাইরের ফাইল যোগ হয়নি, তাই `LICENSES.md` অপরিবর্তিত |
+
+**Asset kit: আগে বনাম এখন (vocabulary-র সংখ্যার বিপরীতে)**
+
+| | আগে | এখন | বাকি |
+| --- | --- | --- | --- |
+| জায়গা (34) | 7 নিজের ছবি | **23 নিজের + 7 কাছাকাছি (হলুদ)** | **4টির ছবি নেই**: রান্নাঘর, হাসপাতাল, ক্যাফে, মসজিদের সামনে |
+| জিনিস (40) | 10 | **40** (36টি আঁকা + চাঁদ/সূর্য/মেঘ/তারা আকাশ নিজে আঁকে) | নেই |
+| ভঙ্গি (17) | 3 | **13 নিজের + 3 কাছাকাছি** (পাশ থেকে হাঁটা, হাসা, কাঁদা) | **পেছন ফেরা নেই** |
+| মুখ (15) | 10 | **15** | নেই |
+| প্রতীক (12) | 0 | **4**: ভিড়ের silhouette + প্রশ্ন-bubble, একই পথে সারি, puppet-এর সুতো, ফাঁকা খাতা | **8টির নেই**: দুই-ভাগ রাস্তা, মুখোশ ও মঞ্চ, দেয়ালঘড়ি, শিকল, সিঁড়ি, সূর্যোদয়, আয়না, টানা হাত |
+
+প্ল্যানের "জায়গা ~30, জিনিস ~100" লক্ষ্য **পূরণ হয়নি**: vocabulary-র ৩৪ জায়গা ও ৪০ জিনিস ধরে কাজ করেছি, আর ১০০ জিনিসে পৌঁছাতে vocabulary-ই বাড়াতে হবে (সেটি আলাদা সিদ্ধান্ত)। ছবি: `docs/images/phase11-places.jpg`, `phase11-props.jpg`, `phase11-poses.jpg`।
+
+### সবচেয়ে গুরুত্বপূর্ণ: কী মাপা বা যাচাই হয়নি
+
+- **ছবির মান আমি নিজে রেন্ডার করা ছবি দেখে বিচার করেছি; আপনার চোখের review বাকি।** `docs/images/phase11-golden-table-16x9.jpg` ও `-9x16.jpg` (১৬টি দৃশ্য) আর `phase11-places.jpg`, `phase11-poses.jpg`, `phase11-props.jpg` দেখে বলুন কোনটি "সরল/ভুল" লাগছে। আমার নিজের চোখে: ঘরগুলো পড়ার মতো; বসার ভঙ্গি ও চেয়ার ঠিক; কিছু জায়গায় ছবি সরল (যেমন রিকশা, ক্লাসরুমের পেছনের ডেস্ক); `sit_floor`-এ পায়ের অংশ অগোছালো।
+- **G3 (`my life my rules`) চালানো হয়নি**, কারণ গল্পের হুবহু লেখা repo-তে নেই (Phase 10-এর মতোই)। বদলে প্ল্যানের অংশ 6-এর টেবিলটি আমি ডিরেক্টরের ট্যাগ হিসেবে লিখে (`tests/test_visual_phase11.py::GOLDEN_TABLE`, ১৬টি দৃশ্য) Resolver-এ চালিয়েছি: **জায়গা 100% সবুজ, জিনিস 100% সবুজ, লাল 0টি**। কিন্তু এটি **আমার লেখা ট্যাগ**, আসল মডেল এই ট্যাগ দেবে কি না তা আলাদা প্রশ্ন (আসল মডেলে এখনও কিছু চালানো হয়নি)। প্রতীক: ৯টি চাওয়ার মধ্যে ৭টির ছবি আছে, ২টির নেই (মুখোশ ও মঞ্চ, দুই-ভাগ রাস্তা), দুটোই হলুদ।
+- **confidence-এর সংখ্যাগুলো প্রারম্ভিক সূত্র** (docs/visual-engine.md-এ লেখা), আসল গল্পে মেপে ঠিক হয়নি। কাছাকাছি-ছবির সংখ্যা (0.62 থেকে 0.80) আমার হাতে বাছা।
+- **`npm run build` এই sandbox-এ চলেনি** (Google Fonts-এ পৌঁছানো যায় না: `Hind Siliguri` ফেচ ব্যর্থ)। `tsc --noEmit` পাস, আর `next dev`-এ ফোনের মাপের (390x844) headless Chromium-এ পাতা খুলে chip, এক-ট্যাপ বিকল্প ও সারাংশ চালিয়ে **০টি console/page error**; আসল ফোনে নয়। CI-তে build চালিয়ে দেখুন।
+- **Remotion spike (9.8) ও Local TTS bake-off (9.9)-র ফল এখনও আসেনি**, তাই asset-এর ফরম্যাট (React SVG নাকি Python SVG) বদলাইনি: **Python SVG-ই থাকল**। spike পাস করলে এই অংশের ছবিগুলো React component-এ নেওয়া একটি আলাদা কাজ হবে (আকার কম নয়)।
+- ভিডিও রেন্ডারে নতুন ছবি আসল GitHub Actions-এ চালানো হয়নি। frame-rasterizer (ffmpeg + librsvg) এই sandbox-এ সব নতুন ছবি আঁকতে পেরেছে (contact sheet সেভাবেই বানানো), কিন্তু পুরো ভিডিও render চালাইনি।
+
+### Tests
+
+| | আগে (Phase 10) | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 1089 pass | **1152 pass, 0 fail, 0 skip** (দুই ভাগে চালানো; sandbox-এর ৩০০ s সীমার জন্য) |
+| নতুন test | | **63** (`tests/test_visual_phase11.py`): registry, আঁকা, Resolver, বসানো, Scene Graph, gate, API, golden টেবিল |
+| বদলানো পুরোনো test | | **৫টি, সবই সংখ্যা/আকার**: catalog-এর সংখ্যা (জায়গা 10 থেকে 24, জিনিস 10 থেকে 36, মুখ 15, ভঙ্গি 14) তিন জায়গায়; `/api/vocabulary` উত্তরে `art` field। কোনো আচরণ-test দুর্বল করা হয়নি। |
+| Web `tsc --noEmit` | পাস | পাস |
+
+**Mutation যাচাই** (ইচ্ছে করে কোড ভেঙে test ধরে কি না): আটটি ভাঙা: ছবি-না-থাকা জায়গায় চুপচাপ ডিফল্ট বসানো; সময়ের শাস্তি বাদ; gate-এ জিনিস না দেখা; ডিরেক্টরের pose উপেক্ষা; লেখকের সামনে ডেস্ক না বসানো; ছোট জিনিস ডেস্কে না তোলা; প্রতীক না আঁকা; ব্যবহারকারীর বাছাই গল্পের কাছে হার। **আটটিই ধরা পড়েছে (8/8)**।
+
+### পরীক্ষা চালানোর সময় ধরা পড়া ভুল (সবগুলো ঠিক করা)
+
+1. **ছাদের নিচু দেয়াল চরিত্রের পা ঢেকে দিচ্ছিল** (সামনের layer-এ ছিল); পেছনে সরানো।
+2. **ক্যাম্পাস গেটের লোহার শিক চরিত্রের মুখের ওপর পড়ছিল**; চরিত্রের পেছনের layer-এ।
+3. **puppet-এর সুতো রাতে অদৃশ্য** (গাঢ় রং গাঢ় আকাশে); রাতে ফিকে।
+4. **`think_chin` (থুতনিতে হাত) প্রথমে বুকে হাত দেখাচ্ছিল:** বাহুর দৈর্ঘ্যে থুতনি পর্যন্ত পৌঁছাতে কনুইয়ের সীমা 140° থেকে 165° করতে হয়েছে (`rig.JOINT_LIMITS`; এটি বিদ্যমান ফাইলে একটি সংখ্যার বদল)।
+5. **ক্লাসরুমে চাওয়া ঘড়ি জানালার ওপর বসছিল**; ক্লাসরুমের নিজের ঘড়ি আছে, তাই `wall_clock` ওই জায়গায় "ব্যাকগ্রাউন্ডে আঁকা" ধরা হয়েছে, আর দেয়ালের slot সরানো হয়েছে।
+6. **ডেস্ক শিশুর মতো ছোট দেখাচ্ছিল**; উচ্চতার ভাগ 0.15 থেকে 0.18।
+7. আমার test-এ দুটি ভুল (`joints_at`-এর signature; প্রতীক গোনা ৮ নয় ৭)। প্রোডাক্টের ত্রুটি নয়।
+
+### Phase 11-এ যা বদলেছে (আচরণ): আপনার জানা দরকার
+
+- **সব পুরোনো ফ্রেম "Outdated" দেখাবে:** `RENDER_VERSION` 1 থেকে 2 (composition-এ রিপোর্ট, প্রতীক ও নতুন জিনিস যোগ হওয়ায়)। আবার Generate চাপতে হবে।
+- **Engine v2-এর storyboard-এ ছবি-না-থাকা জায়গা এখন ধূসর "ছবি নেই" ব্যাকগ্রাউন্ডে আঁকা হয়** (আগে চুপচাপ `field`), আর Approve বন্ধ হয় (কারণ ও বিকল্পসহ বার্তা)। "Warning সহ approve" আগের মতোই চলে। **পুরোনো storyboard (ডিরেক্টরের ট্যাগ নেই) আগের মতো চলে**, গেট আটকায় না; কিন্তু scene-কার্ডে "এগুলো keyword-এর অনুমান" লেখা ও হলুদ চিহ্ন আসে।
+- **অজানা `pose` (মডেল দেয়নি) এখন হলুদ** ("দাঁড়ানো, কারণ ভঙ্গি দেওয়া হয়নি"), লাল নয়। আসল মডেল প্রায়ই pose না দিলে বেশির ভাগ scene হলুদ দেখাবে; সেটি ঠিক বলে ধরেছি, তবে বিরক্তিকর লাগলে সীমা বদলানো সহজ।
+- **হাওয়া/আবহাওয়া:** engine v2 scene-এ আবহাওয়া এখন ডিরেক্টরের ট্যাগ থেকে (আগে লেখার keyword)। আপনার নিজের বাছাই সবসময় ওপরে।
+- **ব্যবহারকারীর জিনিস-বাছাই এখনও সর্বোচ্চ ৩** (Phase 4-এর নিয়ম ও test), কিন্তু ডিরেক্টরের দেওয়া জিনিস এক ছবিতে সর্বোচ্চ ৫টি আঁকা হয়। **আপনার সিদ্ধান্ত লাগবে:** ব্যবহারকারীর সীমাও ৫ করব কি না।
+- লেখা/টাইপ করার ভঙ্গিতে (`write_type`) ডেস্ক না চাওয়া হলেও যোগ হয়, রিপোর্টে "implied" (উৎস) লেখা থাকে।
+- `/api/vocabulary`-র প্রতি এন্ট্রিতে নতুন field `art`; scene editor-এর "Place for the picture" তালিকায় "(no picture yet)" / "(close picture)" লেখা আসে।
+- নতুন endpoint: `GET /api/projects/{id}/scene-graph`। `GET /visual`-এ `coverage` (প্রকল্প ও প্রতি scene)।
+- `python -m tools.eval_story`-তে দুটি নতুন লাইন: "Pictures missing ... (red, blocks approval)" ও "Places that have a picture"। G1 (নকল মডেলে): সবুজ।
+
+### আপনার করণীয়
+
+1. **ছবিগুলো দেখুন** (`docs/images/phase11-*.jpg`) ও বলুন কোনগুলো সরল/ভুল লাগছে, কোনগুলো আগে ঠিক করব।
+2. Codespace-এ নতুন zip খুলে **Visuals অংশে "Picture check" প্যানেল** দেখুন; যেকোনো একটি project-এ Analyze চালিয়ে দেখুন আসল মডেল কতগুলো scene হলুদ/লাল দেয়।
+3. **সিদ্ধান্ত:** (ক) ব্যবহারকারীর জিনিস-সীমা ৩ থেকে ৫? (খ) পরের অংশে কোনটি আগে: বাকি ৪টি জায়গা, ৮টি প্রতীক, `turn_back`, নাকি Character Studio (11.6)? (গ) প্ল্যানের "জিনিস ~100" চাইলে vocabulary বাড়াতে হবে: কোন কোন জিনিস চান?
+4. আগের বাকি কাজ: **Remotion spike (9.8)** ও **Local TTS bake-off (9.9)** GitHub Actions-এ চালিয়ে ফল জানান (asset-এর ফরম্যাট ও কণ্ঠ-পরিকল্পনা এতে আটকে আছে); G3-এর হুবহু লেখা fixture-এ রাখা।
+5. CI-তে `npm run build` সবুজ কি না দেখুন (এখানে চালানো যায়নি)।
+
+### নতুন বা বদলানো ফাইল (Phase 10 zip-এর তুলনায়)
+
+নতুন: `apps/api/app/visual_engine/{places,props_more,poses,metaphors,registry,resolver,coverage,scene_graph}.py`, `apps/api/app/schemas/scene_graph.py`, `apps/api/tests/test_visual_phase11.py`, `apps/web/src/components/coverage-report.tsx`, `docs/images/phase11-*.jpg`, `docs/images/ui-phase11-*.png`।
+বদলানো (ছোট, নির্দিষ্ট): `visual_engine/composer.py` (`compose_scene` Resolver ব্যবহার করে; নতুন জিনিস বসানোর helper; পুরোনো ১০ জিনিসের বসানো একই), `visual_engine/library.py` (নতুন id-র নাম; `match_background` যা চুপচাপ ডিফল্ট ছাড়া মেলায়, পুরোনো `classify_background` তার ওপর), `visual_engine/characters.py` (বসা ভঙ্গি, চেয়ার, পাঁচটি নতুন মুখ, হাতে ফোন), `visual_engine/rig.py` (নতুন ভঙ্গি clip; কনুইয়ের সীমা 165), `visual_engine/backgrounds.py` ও `props.py` (নতুন drawer খুঁজে নেওয়ার ছোট lookup; `draw_prop` `state` নেয়), `visual_engine/svg.py` (প্রতীকের layer; ঘড়ির `state`), `visual_engine/service.py` (coverage ও scene graph), `schemas/visual.py` (coverage field), `routers/visual.py`, `routers/storyboard.py` (gate-এ ছবির সমস্যা), `routers/vocabulary.py` (`art`), `tools/eval_story.py`, `apps/web/src/types/visual.ts`, `components/visual-studio.tsx`, `components/scene-editor.tsx`, `lib/api.ts`, `docs/visual-engine.md`; test: `test_visual_library.py`, `test_visual_service.py`, `test_api_visual.py`, `test_eval_story.py` (সংখ্যা/আকার)।
+`apps/web/node_modules` ও `.next` zip-এ নেই।
+
+## Phase 12 — Voice ও Sound v2: প্রথম অংশ (২০২৬-১২-০৬)
+
+আপডেট প্ল্যান v2.3-এর Phase 12। **এটি Phase 12-এর সম্পূর্ণ শেষ নয়, প্রথম অংশ:** যা কোডে বানানো ও ফোন-মাপের browser-এ চালিয়ে দেখা যায়, সেটুকু। যা আসল voice শুনে বা আসল CC0 track শুনে ঠিক হবে, সেটি বাকি। নিয়ম মানা হয়েছে: বিদ্যমান কাঠামো, নতুন কাজ নতুন ফাইলে (পুরোনো ফাইলে ছোট নির্দিষ্ট বদল, নিচে তালিকা), শুধু Phase 12-এর কাজ।
+
+### সারাংশ: কী চালানো হয়েছে, কী হয়নি
+
+| ধাপ | অবস্থা | প্রমাণ |
+| --- | --- | --- |
+| 12.1 বলার লেখা (সংখ্যা, সময়, শতাংশ, ইংরেজি শব্দ, markdown) | **সম্পন্ন (কোডে)** | `voice_engine/{numbers_bn,speech,pronunciation}.py`; দেখানোর লেখা ও বলার লেখা আলাদা: subtitle-এ আপনার লেখাই থাকে |
+| 12.1 Pronunciation dictionary (সম্পাদনযোগ্য) | **সম্পন্ন** | `models/pronunciation.bn.json` (৬টি বীজ শব্দ); Voice অংশে সম্পাদনা (শব্দ যোগ/মোছা/সেভ); API `GET/PUT /api/voice/pronunciation` |
+| 12.1 ইংরেজি শব্দের নীতি | **সম্পন্ন** | `phonetic` (ডিফল্ট, অভিধান) বা `as_is`; অভিধানে না-থাকা শব্দ চুপচাপ অনুমান নয়, লাইনে চিহ্ন |
+| 12.2 Local TTS bake-off ও Voice test (আপনার ১-৫ নম্বর, `verified`) | **করা হয়নি** | আসল voice ছাড়া অর্থহীন; শুধু benchmark টুল হালনাগাদ (নিচে) |
+| 12.2 Indic Parler-TTS / IndicF5 adapter | **করা হয়নি (ইচ্ছাকৃত)** | Piper/MMS-এর ফল আসার আগে বড় model-এর adapter লেখা অনুমান-ভিত্তিক হতো |
+| 12.3 Voice cast: আলাদা কণ্ঠ বাছা | **আগে থেকেই ছিল (Phase 7)**; স্বয়ংক্রিয় প্রস্তাব **করা হয়নি** | নিচে কারণ |
+| 12.4 Audio QA gate (প্রতি লাইনে) | **সম্পন্ন (কোডে), আসল voice-এ মাপা হয়নি** | `voice_engine/qa.py`; fail হলে একবার স্বয়ংক্রিয় আবার; লাল চিহ্ন; render সতর্কতা |
+| 12.5 ছন্দ | **আংশিক** | `?`-এর পর +০.১০ s, `...`-এর পর +০.২৫ s। **করা হয়নি:** অনুচ্ছেদ-শেষে দীর্ঘ বিরতি (আগের `pause_after`-ই আছে), `...`-এ ফিকে হওয়া (fade) |
+| 12.6 Music: শুধু CC0, প্রমাণসহ | **ব্যবস্থা সম্পন্ন; কোনো track নেই** | `asset_manifest.py`, `scripts/fetch_assets.py`, `assets/sources.json` (খালি), `manifest.json` |
+| 12.7 SFX | **আংশিক** | রেকর্ড ও download-টুল আছে। **Scene-এর `sfx[]` থেকে ভিডিওতে বসানো হয়নি** |
+| 12.8 Subtitle: ডিফল্ট বন্ধ, SRT সবসময় | **সম্পন্ন** | ডিফল্ট `off`; render-এ `captions.srt` সবসময়; test আছে |
+| 12.8 শব্দ ধরে highlight | **সম্পন্ন (অক্ষর-অনুপাতে অনুমান)**, ডিফল্ট বন্ধ | libass-এ বাংলা ফ্রেম আমি দেখেছি: যুক্তাক্ষর ঠিক, শব্দ সোনালি হচ্ছে। Forced alignment নেই |
+| 12.8 Safe zone (নিচের ~20%) | **বদলানো হয়নি** | বর্তমান নিচের মার্জিন ১৫%, প্ল্যানের ~২০%। আপনি চাইলে বদলাব |
+| Loudness -14 LUFS (R9) | **করা হয়নি** | এটি ১৩.৭-এর সঙ্গে: চূড়ান্ত mix মেপে |
+
+### সবচেয়ে গুরুত্বপূর্ণ: কী মাপা বা যাচাই হয়নি
+
+- **আসল কোনো বাংলা voice এই sandbox-এ নেই** (Piper/MMS model নামানো যায় না)। তাই audio QA-র সব সীমা (±৩৫%, নীরবতা ৩৫%/৫৫%, clipping, মাত্রা) আমি **placeholder-এর টোন ও বানানো WAV-এ** পরীক্ষা করেছি, আসল কণ্ঠে নয়। আসল voice-এ ভুল সতর্কতা বা মিস হতে পারে। বাংলার ডিফল্ট গতি ১৩ অক্ষর/সেকেন্ড **আমার অনুমান**, মাপা নয়।
+- **বাংলা সংখ্যার শব্দ-তালিকা আমি লিখেছি, কোনো বাংলাভাষী যাচাই করেননি।** ১ থেকে ৯৯-এর প্রতিটির আলাদা শব্দ (`numbers_bn.py`); বানান-ভেদ (ঊনত্রিশ/উনত্রিশ) থাকতে পারে, উচ্চারণ একই। কানে ভুল লাগলে ওই ফাইলে বদলাতে হবে। আপনি ২-৩টি সংখ্যা (যেমন ২৯, ৫৯, ৮৯, ২০২৬) একবার পড়ে দেখুন।
+- **ছন্দের ০.১০/০.২৫ s কানে শোনা নয়।**
+- **Browser-এ যাচাই:** ফোনের মাপে (390x844) headless Chromium-এ Voice পাতা খুলে: "Said as", "Check this line", ইংরেজি-শব্দ ড্রপডাউন (`as_is` ও ফেরা), অভিধান খোলা, নতুন শব্দ যোগ ও সেভ, সেভের পর শুধু প্রভাবিত লাইন "Outdated" হওয়া: সব চলেছে, **console/page error ০টি**। আসল ফোনে নয়।
+- **`npm run build` এখানে চলেনি** (Google Fonts-এ পৌঁছানো যায় না); `tsc --noEmit` পাস। CI-তে দেখুন।
+- **Music/SFX-এর তালিকা (`sources.json`) খালি।** web search-এ কয়েকটি CC0 পাতা পেয়েছি, কিন্তু প্রতিটির সরাসরি download-ঠিকানা ও licence-পাতা আমি যাচাই করতে পারিনি (এক ফলে এমনও লেখা ছিল, কোনো track-এর পাতায় CC0 লেখা, অথচ ডাউনলোড-করা ফাইলের readme-তে আলাদা licence)। অযাচাই ঠিকানা তালিকায় বসালে ভুল licence ঢোকার ঝুঁকি, তাই বসাইনি। আপনি পছন্দের track-এর পাতা দিলে বা Codespace-এ web access থাকলে তালিকা বানানো হবে। `fetch_assets.py`-কে আমি `file://` ঠিকানায় পরীক্ষা করেছি, আসল ওয়েবসাইট থেকে নয়।
+
+### 12.3 কেন স্বয়ংক্রিয় কণ্ঠ-প্রস্তাব করা হয়নি
+প্ল্যান বলে প্রস্তাব আসবে Story Card-এর `gender`/`age_group` থেকে। কিন্তু সেই দুটি ক্ষেত্র **storyboard-এর চরিত্রে জমানো হয় না** (শুধু চেহারার লেখা বানাতে ব্যবহার হয়, `story_engine/assemble.py`)। চেহারার লেখা থেকে লিঙ্গ অনুমান করা ভুল হতো। পথ: চরিত্রে `gender`/`age_group` জমানো (story schema-র বদল, Phase 10-এর কাঠামোয় হাত)। আপনার অনুমতি পেলে করব। এর জন্য `voices.json`-এ ঐচ্ছিক `gender`/`age` field **আগেই** যোগ হয়েছে।
+
+### Tests
+
+| | আগে (Phase 11) | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 1152 pass | **1241 pass, 0 fail, 0 skip** (46 subtests): ৪ ভাগে চালানো (প্রতিটি ফাইল ঠিক একবার) |
+| নতুন test | | `test_voice_phase12.py` (সংখ্যা, বলার লেখা, অভিধান, ছন্দ, hash, audio QA, service, API, subtitle), `test_asset_manifest.py` (manifest ও fetch টুল) + `test_benchmark_tool.py`-এ ১টি, `test_render_service.py`-এ ২টি |
+| বদলানো পুরোনো test | | **৬টি জায়গা, প্রতিটি ইচ্ছাকৃত আচরণ-বদলের জন্য:** subtitle ডিফল্ট `off` (`test_timeline.py` ১, `test_render_service.py` ২ জায়গায় `"subtitles": "burned"` স্পষ্ট করা); music-ফাইল এখন manifest-সহ (`test_render_service.py` ২, `test_project_templates.py` ১: `add_licensed_track` helper দিয়ে)। কোনো test দুর্বল করা হয়নি |
+| Web `tsc --noEmit` | পাস | পাস |
+
+### Phase 12-এ যা বদলেছে (আচরণ): আপনার জানা দরকার
+
+- **Subtitle এখন ডিফল্টে বন্ধ** (নতুন project ও template; আগের project-এ সেভ-করা সেটিং অপরিবর্তিত)। তিনটি Template-এর বর্ণনা বদলেছে। "quiet-narration" template-এ আলাদা track (soft) রেখেছি, কারণ সেটি ইচ্ছাকৃত নকশা: চাইলে বন্ধ করুন।
+- **`?` বা `...` দিয়ে শেষ হওয়া মাঝের বাক্য আছে এমন লাইন "Outdated" দেখাবে** (ছন্দ বদলেছে)। আবার Generate চাপতে হবে। যেসব লাইনে সংখ্যা/অভিধানের শব্দ আছে সেগুলোও। **বাকি লাইনের hash অপরিবর্তিত।**
+- **`assets/music/`-এ আগে নিজে রাখা ফাইল এখন ব্যবহার হবে না**, যতক্ষণ না manifest-এ CC0 রেকর্ড ও আপনার অনুমোদন থাকে (আপনার আগের সিদ্ধান্ত #8: শুধু CC0)। Video অংশে "N audio file(s) in assets/music cannot be used" তালিকা কারণসহ দেখায়। **নিজের গানও এখন যোগ করা যায় না** (রেকর্ডে শুধু CC0/public domain)। অন্যরকম চাইলে বলুন।
+- Markdown চিহ্ন (`*`, `` ` ``, `#`, `_`) লাইনের লেখা থেকে এখন সরে যায় (subtitle-এও)।
+- `models/pronunciation.bn.json` এখন repo-তে (`.gitignore`-এ ছাড়), যাতে আপনার সংশোধন commit হয়।
+- নতুন ঐচ্ছিক `voices.json` field: `chars_per_second`, `gender`, `age`। `python -m tools.benchmark_tts` এখন voice-কে **বলার লেখা** দেয় (golden "রাত ২টা" সত্যিই "রাত দুইটা" হয়ে যায়) এবং রিপোর্টে মধ্যমা গতি লেখে; সেটি `chars_per_second`-এ বসাতে হবে।
+
+### আপনার করণীয়
+
+1. Codespace-এ নতুন zip খুলে **Voice অংশে "English words in Bengali text" ও "Pronunciation dictionary"** দেখুন; আপনার গল্পের ইংরেজি শব্দ যোগ করুন।
+2. **Local TTS bake-off (9.9) চালান** (`python -m tools.benchmark_tts --voice <id> --set golden`) ও ফল জানান। এতে এখন `Letters/s` আছে। এই ফল ছাড়া QA-র গতির সীমা আর voice-test/`verified` ধাপ ঠিক হবে না।
+3. **সংখ্যার শব্দ** কানে শুনুন (২৯, ৫৯, ৮৯, ২০২৬, ২:৩০)।
+4. **সিদ্ধান্ত:** (ক) চরিত্রে `gender`/`age_group` জমানো (12.3-এর প্রস্তাবের জন্য)? (খ) আঁকা subtitle-এর নিচের safe zone ১৫% থেকে ২০%? (গ) নিজের গান ব্যবহারের পথ রাখব, নাকি CC0 ছাড়া কিছু নয়? (ঘ) পরের অংশে কোনটি আগে: Voice test (১-৫ নম্বর), SFX বসানো, নাকি loudness?
+5. CC0 track চাইলে পছন্দের পাতা পাঠান বা Codespace-এ আমাকে web-সহ চালান; তারপর `fetch_assets.py` ও `--approve`।
+
+### নতুন বা বদলানো ফাইল (Phase 11 zip-এর তুলনায়)
+
+নতুন: `apps/api/app/voice_engine/{numbers_bn,speech,pronunciation,qa}.py`, `apps/api/app/render_engine/asset_manifest.py`, `scripts/fetch_assets.py`, `assets/sources.json`, `assets/music/manifest.json`, `assets/sfx/{manifest.json,README.md}`, `models/pronunciation.bn.json`, `apps/web/src/components/speech-panel.tsx`, `apps/api/tests/{test_voice_phase12,test_asset_manifest}.py`।
+বদলানো (ছোট, নির্দিষ্ট): `voice_engine/{synth,planner,service,text,subtitles}.py` (বলার লেখা, ছন্দ, QA, hash), `tts/{base,registry}.py` (ঐচ্ছিক field), `repositories/{audio,voice_settings}.py` (`qa_json` কলাম; settings এখন মুছে ফেলার বদলে মেলানো: emotion model আর english_words একসঙ্গে থাকে), `database.py` (কলাম যোগ), `routers/{voice,render}.py`, `schemas/{voice,render}.py`, `render_engine/{service,captions,pipeline}.py`, `timeline_engine/{settings,timeline}.py`, `project_templates.py` (বর্ণনা), `apps/api/tools/benchmark_tts.py`, `apps/web` (`voice-studio`, `render-studio`, `lib/api.ts`, `types/{voice,render}.ts`), `.gitignore`, `.env.example`, `docs/voice-engine.md`, `assets/music/README.md`।
+`apps/web/node_modules` ও `.next` zip-এ নেই।
+
+### Mutation যাচাই (test সত্যিই ভুল ধরে কি না)
+Phase 12-এর ১৫টি গুরুত্বপূর্ণ আচরণ আলাদা কপিতে ইচ্ছে করে ভেঙে test চালিয়েছি: QA-র গতি-সীমা, স্বয়ংক্রিয় পুনরাবৃত্তি, credit-খরচের voice-এ পুনরাবৃত্তি নিষেধ, hash-এ বলার লেখা, ঘড়ির সময় পড়া, প্রশ্নের বিরতি, manifest-এর SHA-256 ও অনুমোদন ও licence যাচাই, subtitle ডিফল্ট, অজানা ইংরেজি শব্দের চিহ্ন, highlight-এর সময়-যোগফল, settings একে অপরকে মোছা, render সতর্কতা, অভিধানের শব্দ-সীমা। **শেষে ১৫টিই ধরা পড়েছে।** তবে প্রথম চালনায় ২টি ধরা পড়েনি: (১) settings-মোছার test-এ সেভের ক্রম এমন ছিল যে ভাঙনটা ঢাকা পড়ত; (২) render সতর্কতার কোনো test-ই ছিল না। দুটোই এখন test-সহ ঠিক করা, নতুন করে চালিয়ে ধরা পড়েছে। (আমার প্রথম mutation-চালনা একটি কপির ভুলে সব "ধরা পড়েছে" দেখাচ্ছিল, তা বুঝে বাতিল করে আবার চালিয়েছি।)
+
+### যেভাবে সম্পূর্ণ suite চালানো হয়েছে
+`pytest tests`-এর একটানা চালনা sandbox-এ মাঝপথে থেমে যাচ্ছিল (ফল সংগ্রহ হয়নি), তাই ৭০টি test-ফাইল চার ভাগে ভাগ করে প্রতিটি আলাদা চালিয়েছি: 335 + 289 + 306 + 311 = 1241 পাস। CI (Phase 9.6) একটানা চালাবে; সেখানে ফল দেখুন।
+
+
 ---
 
-## Codespace বন্ধ করার বোতাম এবং CI ঠিক করা (২০২৬-১২-০৪)
+## Phase 12 (দ্বিতীয় অংশ: সমাপ্তি) ও Phase 13 (প্রথম অংশ), ৭ ডিসেম্বর ২০২৬
 
-**কী হয়েছিল:** repo-তে `apps/web/src/components/stop-codespace.tsx` ও `apps/api/tests/test_api_codespace.py` ছিল, কিন্তু যে কোডের ওপর এ দুটি দাঁড়িয়ে (`GitHubClient.stop_codespace`, `Settings.codespace_name/codespace_token`, `/api/codespace`, web-এর `api.codespaceStatus/stopCodespace`) তা ছিল না। তাই CI-তে 11টি Python test ও web type check ভেঙেছিল।
+আপনার সিদ্ধান্ত: (১) চরিত্রে `gender`/`age_group` জমানো হবে; (২) safe zone: আমার বিবেচনায়; (৩) **শুধু CC0**, নিজের গান নয়; (৪) Voice test, SFX বসানো ও loudness **তিনটিই**। সঙ্গে: Phase 12 শেষ করে Phase 13 শুরু।
 
-**যা যোগ হয়েছে:** `render_engine/github_api.py` (`stop_codespace`, Codespace-এর নিজস্ব 401/403/404 বার্তা: "Codespaces lifecycle admin" নামে), `config.py` (`CODESPACE_NAME`, `CODESPACE_STOP_TOKEN`; token repr-এ আসে না), `app/codespace.py` (সব যাচাই), `routers/codespace.py` (`GET /api/codespace`, `POST /api/codespace/stop`), `schemas/codespace.py`, repository-তে `renders.lost_on_restart`, `batches.waiting_items`, `projects.unfinished_jobs`, web-এ `types/codespace.ts`, `lib/api.ts`, `components/stop-codespace.tsx`, `app/layout.tsx`; `.env.example`, `docs/codespaces.md ৪ক`।
+**Safe zone আমি ২০% করেছি (শুধু ৯:১৬ ছবিতে)।** কারণ: Shorts/Reels-এর নিচের অংশে বোতাম, ক্যাপশন ও চ্যানেলের নাম ওঠে, প্ল্যানও ~২০% বলে। চরিত্রের পা ছবির ৭২%-এ (`canvas.py`), আর দুই লাইনের subtitle-এর ওপরটা প্রায় ৭৩%-এ পড়ে, অর্থাৎ পায়ের ঠিক নিচে। **৯:১৬ preview (৩৬০x৬৪০) render করে frame চোখে দেখেছি:** দুই লাইনের subtitle পায়ের নিচে, নিচে প্রায় ২০% ফাঁকা। ১০৮০x১৯২০ মানে চোখে দেখিনি (অনুপাত একই, তাই একই হওয়ার কথা)। ঠেকলে পা সরিয়ে দেওয়া যাবে। চওড়া ও চৌকো ছবিতে বদলাইনি।
 
-**আচরণ:** Codespace-এর বাইরে বার দেখায় না ও stop → 404। token না থাকলে কোন setting বাকি তা বলে, stop → 409। এই computer-এ চলা render, শুরু না হওয়া batch item, চলতে থাকা গল্প-বিশ্লেষণ থাকলে stop → 409 ও কারণের তালিকা (পাতা জিজ্ঞেস করে; `force` দিলে চলে)। GitHub-এ ইতিমধ্যে চলা render বাধা নয়। `Origin` header থাকলে তা `CORS_ORIGINS`-এ না থাকলে 403। GitHub-এর refusal 502 ও পড়ার মতো বার্তা।
+### Phase 12: অবস্থা (আগের তালিকার যেগুলো বদলেছে)
 
-**আলাদা একটি CI সমস্যা:** `test_render_service.py`-এর বাংলা subtitle test CI-তে skip হচ্ছিল (runner-এ বাংলা ফন্ট নেই, আর test repo-র `assets/fonts` খুঁজছিল না), আর `ci.yml` skip-কে ব্যর্থতা ধরে। এখন test bundled Hind Siliguri ব্যবহার করে ও চলে।
+| কাজ | আগে | এখন |
+| --- | --- | --- |
+| 12.3 চরিত্রে gender/age জমানো ও কণ্ঠ-প্রস্তাব | করা হয়নি | **সম্পন্ন** |
+| 12.2 Voice test (তিন লাইন বাজিয়ে ১-৫ নম্বর, ≥৪ = `verified`) | করা হয়নি | **সম্পন্ন (কোড, API, UI); আসল voice-এ আপনার শোনা বাকি** |
+| 12.7 SFX বসানো (scene-এর `sfx[]` থেকে ভিডিওতে) | আংশিক | **সম্পন্ন (ব্যবস্থা); আসল CC0 ফাইল নেই** |
+| Loudness -14 LUFS ±1, true peak ≤ -1 dBTP (R9) | করা হয়নি | **সম্পন্ন, মেপে** |
+| 12.8 Safe zone ২০% | বদলানো হয়নি | **সম্পন্ন (৯:১৬)** |
+| 12.2 Indic Parler-TTS / IndicF5 adapter | করা হয়নি (ইচ্ছাকৃত) | **এখনও না**: Piper/MMS-এর ফল আসেনি |
+| 12.5 অনুচ্ছেদ-শেষে দীর্ঘ বিরতি, `...`-এ fade | করা হয়নি | **এখনও না** |
+| 12.6 Music: আসল CC0 track | track নেই | **এখনও নেই** (`sources.json` খালি) |
 
-**যা যাচাই করিনি:** (১) এই sandbox-এ fastapi নেই, তাই `CodespaceApiTests`-এর HTTP-স্তর (10টি) এখানে চালানো যায়নি; CI-তে প্রথম চলবে। এর নিচের সব (GitHub client, যাচাইয়ের যুক্তি: 17টি test) চলেছে। (২) আসল GitHub-এ stop করা হয়নি; endpoint ও permission-এর নাম GitHub-এর নথি থেকে আমার জানা, নকল সার্ভারে পরীক্ষিত। (৩) web `tsc` পুরো প্রকল্পে চালানো যায়নি (`node_modules` নেই); নতুন ফাইলগুলো stub দিয়ে আলাদাভাবে টাইপ-চেক করা।
+**১. চরিত্রে gender/age (12.3):** `Character`-এ `gender` (`male`/`female`/`unknown`) ও `age_group` (`child`/`teen`/`adult`/`elder`/`unknown`)। Story Card যা বলেছে তাই জমা হয়; **না বললে `unknown`, চেহারার লেখা থেকে অনুমান নয়।** আগের storyboard `unknown` পড়ে (test আছে)। Storyboard-এর Characters অংশে দুটি ড্রপডাউন। Voice অংশে **Suggest voices**: শুধু চরিত্রের gender/age আর `voices.json`-এর gender/age মেলায়; বেশি সংলাপের চরিত্র আগে বাছে; আলাদা চরিত্র আলাদা voice পায় ও narrator-এর voice এড়ানো হয় (voice কম পড়লে শেয়ার হয় ও লেখা থাকে)। **প্রস্তাব সেভ হয় না**; "Use this voice" বা "Use all suggestions" চাপলে তবেই।
+- **জরুরি: `models/voices.json`-এ এখন কোনো voice নেই** (তালিকা খালি, আপনি নিজে যোগ করেন)। প্রস্তাব কাজ করতে প্রতিটি voice-এ `"gender": "female"|"male"` (ও ঐচ্ছিক `"age"`) লিখতে হবে। না লিখলে প্রস্তাবে স্পষ্ট লেখা আসে "No voice has its gender set", কিছু অনুমান হয় না।
 
+**২. Voice test (12.2):** Voice অংশে "Test a voice": তিনটি লাইন (প্রশ্ন, সংখ্যা, লম্বা বাক্য; বাংলা ও ইংরেজি দুই সেট), তৈরি করে বাজানো, ১-৫ নম্বর ও ঐচ্ছিক নোট। **৪ বা বেশি হলে `verified`** (`verified_by: "listening test"`; `voices.json`-এর `"verified": true`-ও চলে, তখন `"config"`)।
+- না শুনে নম্বর দেওয়া যায় না (তিন লাইন তৈরি না থাকলে ৪০৯)। Placeholder টোন কখনো `verified` হয় না।
+- নম্বর voice-এর কনফিগের ছাপসহ (engine, model, speaker...) জমা থাকে: **model বদলালে পুরোনো নম্বর আর গোনা হয় না**, নমুনাও পুরোনো হয়ে যায়।
+- ElevenLabs-এর মতো credit-খরচের voice-এ test নিশ্চিত না করলে চলে না ("Spend the credits...")।
+- নতুন টেবিল `voice_ratings` (`CREATE TABLE IF NOT EXISTS`, আগের database-এ নিরাপদ)।
+- Voice test **synchronous** (তিনটি ছোট লাইন)। খুব ধীর local model (যেমন বড় Parler-TTS) হলে এটি অনেকক্ষণ আটকাতে পারে; আসল model-এ সময় মাপা হয়নি।
+
+**৩. SFX বসানো (12.7):** Video অংশে "Sound effects" (ডিফল্ট **বন্ধ**) ও "Effects volume"। চালালে প্রতি scene-এর `sfx[]`-এর শব্দ বসে, **শুধু অনুমোদিত CC0 ফাইল থেকে**। `manifest.json`-এর রেকর্ডে `"sfx": "door"` লিখে বলা থাকে ফাইলটি কোন শব্দের।
+- চলমান শব্দ (রাতের পরিবেশ, ট্রাফিক, ভিড়ের গুঞ্জন, বাতাস, বৃষ্টি, ঘড়ির টিকটিক, পায়ের শব্দ, কিবোর্ড): scene-জুড়ে লুপ; পরপর scene-এ একই শব্দ জুড়ে যায়। একবারের শব্দ (দরজা, ফোনের কম্পন, হাসি): scene শুরুর ০.৩৫ s পরে; `whoosh` cut-এর ঠিক আগে।
+- **যে শব্দের অনুমোদিত ফাইল নেই, সেটি চুপচাপ বাদ যায় না**: render সতর্কতায় scene ও কারণসহ আসে।
+- প্রতিটি ফাইল আগে একই গড় মাত্রায় আনা হয়; Voice-এর ওপর হালকা ducking। নীরব/পড়া-না-যাওয়া ফাইল ত্রুটি।
+- Package-এ ফাইল যায় ও যাচাই হয় (ফাইল হারালে বা সময় ভুল হলে); GitHub render একই পথ। ফাইল বদলালে render hash বদলায়। **সেটিং বন্ধ থাকলে timeline ও hash আগের মতোই** (test আছে)।
+- **এই sandbox-এ আসল কোনো SFX ফাইল ছিল না।** পুরো ব্যবস্থা কৃত্রিম টোন-ফাইল দিয়ে পরীক্ষিত (সময়মতো বসা, লুপ, মাত্রা-সমতা, ducking, package, পুরো render)। **আসল শব্দ কানে শোনা হয়নি।**
+
+**৪. Loudness (R9):** চূড়ান্ত mix: একটি gain, 4x oversample-করা limiter, তারপর ফাইলটি **মেপে** gain/ceiling শুধরে আবার (সর্বোচ্চ ৪ বার; gain সীমায় ঠেকলে বা কিছু বদলাবে না বুঝলে আগেই থামে)। লক্ষ্যে না পৌঁছলে (অতি ক্ষীণ বা অতি ধারালো শব্দ) **সবচেয়ে কাছেরটি রাখা হয় ও সতর্কতা আসে**; চুপচাপ পাস নয়। নীরব mix বাড়ানো হয় না, বলা হয়।
+- **মাপা ফল, যা নকশা বদলেছে:** AAC encode করলে true peak **০.৮-১.৩ dB বাড়ে** (দুটি কৃত্রিম ধারালো সংকেতে: WAV-এ -২.১ dBTP, ১২৮k AAC-এ -০.৭৫)। তাই mix-কে লক্ষ্যের ১.৫ dB নিচে (-২.৫ dBTP) রাখা হয় (`AAC_HEADROOM_DB`); এরপর ১২৮k ও ১৯২k AAC-এ ফাইল ≤ -১.৬ dBTP পড়েছে (test আছে)। **আসল কণ্ঠে এই ০.৮-১.৩ dB-র সংখ্যা মাপা হয়নি;** সে জন্যই শেষে ভিডিও-ফাইলের শব্দ আবার মাপা হয় (নিচে QA)।
+- প্রভাব: **সব নতুন render আগের চেয়ে জোরে শোনাবে** (আগে -১৬ LUFS, plain gain)। আগের তৈরি ভিডিও নিজে থেকে "outdated" দেখাবে না; আবার "Make the video" চাপলে নতুন মাত্রা পাবে।
+
+### Phase 13 (প্রথম অংশ)
+
+| কাজ | অবস্থা |
+| --- | --- |
+| 13.7 Auto QA রিপোর্ট | **সম্পন্ন** |
+| 13.6 Render সময় মাপা | **আংশিক:** এই sandbox-এ মাপা; GitHub-এ নয় |
+| 13.1 Idle নড়াচড়া সবসময় চালু; চলমান-frame মাপা | **মাপা সম্পন্ন; নতুন নড়াচড়া (প্রবেশ/প্রস্থান, বসা, মাথা ঘোরানো) করা হয়নি** |
+| 13.0 Remotion renderer | **শুরু হয়নি** (নিচে কারণ) |
+| 13.2 Emotion effect, 13.3 Overlay, 13.4 Transition+SFX, 13.5 Hook/ending | **শুরু হয়নি** |
+
+**13.7 Auto QA:** প্রতি render-এর শেষে `render_engine/qa.py` **তৈরি ফাইলটিই** পরীক্ষা করে:
+- **format** (মাপ, fps, h264/aac), **duration**, **loudness** (encode-এর পরের ফাইলে মাপা), **motion** (কত % frame আগেরটি থেকে আলাদা; লক্ষ্য ≥ ৯০%), **frames** (৮টি নমুনা: সব-কালো, সব-সাদা বা সমতল নয়), **captions** (আঁকা subtitle হলে cue-র সময়ে নিচের অংশে অক্ষরের pixel আছে কি না)।
+- **Render আটকায় না।** ব্যর্থ check সতর্কতা হয়ে `render.log`-এ ও Video অংশের "Automatic checks"-এ আসে। যা করা গেল না তা "not checked" (skipped), পাস গোনা হয় না। GitHub render-এও একই (ফল `result.json`-এ)।
+- Test: ভালো ও খারাপ ছোট ভিডিও বানিয়ে (স্থির, অর্ধেক স্থির, সব-কালো/সাদা, ভুল মাপ, অতি জোরালো শব্দ, আঁকা/না-আঁকা caption, ffprobe নেই, ভাঙা ফাইল)।
+- **সীমা (সৎভাবে):** (ক) Motion-এ camera-drift ও চরিত্রের idle (শ্বাস, পিটপিট) **আলাদা করে গোনা হয় না**; আসল নমুনা render-এ ১০০% চলমান, কিন্তু সেটা মূলত camera-drift। (খ) Caption-পরীক্ষা **উজ্জ্বল পটভূমিতে ফাঁকি খেতে পারে** (cue-হীন মুহূর্ত পেলে তার সঙ্গে তুলনা করে সেই ঝুঁকি কমানো, কিন্তু সব ভিডিওতে তা থাকে না)। (গ) নমুনা frame-এ "ছবি আছে" দেখে, ছবি সুন্দর কি না নয়।
+
+**13.6 মাপা সংখ্যা (এই sandbox, ১ CPU):** ১১.২ সেকেন্ডের ১৯২০x১০৮০, ৩০ fps, `final` মান: **৬২.৩ সেকেন্ড** (প্রায় ৫.৬ সেকেন্ড প্রতি ভিডিও-সেকেন্ড; এর মধ্যে QA ও contact sheet)। QA একা ৩০ সেকেন্ডের ১০৮০x১৯২০@৩০ ভিডিওতে **৮.৪ সেকেন্ড** (প্রতি ভিডিও-সেকেন্ডে ~০.২৮)। **GitHub runner-এর আসল সময় ও minutes এখনও মাপা নয়।**
+
+**13.0 Remotion renderer শুরু করিনি:** শর্ত ছিল 9.8 spike GitHub-এ পাস করা। সেই ফল এখনও আসেনি (আগের অংশেও লেখা), তাই asset-এর ফরম্যাট Python SVG-ই আছে। অনুমানে renderer লিখলে ভুল ভিত্তিতে বড় কাজ হতো। FFmpeg পথেই Phase 13 চলছে।
+
+### Tests
+
+| | আগে (Phase 12 প্রথম অংশ) | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 1241 pass | **1316 pass, 0 fail, 0 skip** (পাঁচ ভাগে চালানো: ৩০৫ + ৩১৩ + ৩১৬ + ৩১৩ + ৬৯; প্রতিটি ফাইল ঠিক একবার) |
+| নতুন test (+৭৫) | | `test_voice_phase12b.py` (২৭: gender/age, প্রস্তাব, voice test, API), `test_sfx_loudness.py` (৩৪: বসানো, effects bed, loudness, service, পুরো render), `test_render_qa.py` (১২), `test_asset_manifest.py`-এ ২ |
+| বদলানো পুরোনো test | | **৪ জায়গা, সবই safe zone ১৫%→২০%-র ইচ্ছাকৃত বদলে:** `test_render_fonts_captions.py` (৩টি সংখ্যা: ০.১৪→০.১৯, ০.১৫→০.২০, ASS মার্জিন ২৮৮→৩৮৪), `test_bundled_assets.py` (আঁকা subtitle-এর অংশ ৭৮-৮৮% থেকে ৭০-৮২%)। সহায়ক: `render_fixtures.py`-এ `sfx_dir` ও `add_licensed_track(sfx=...)`। কোনো test দুর্বল করা হয়নি |
+| Web `tsc --noEmit` | পাস | পাস |
+| Browser (৩৯০x৮৪৪ headless Chromium) | | চরিত্রে gender/age বসিয়ে সেভ → Suggest voices → Use all suggestions → Voice test (তিন লাইন তৈরি, ৪ নম্বর, "verified") → Sound effects চালু: সব চলেছে, **console/page error ০টি**। ৪টি screenshot চোখে দেখেছি (চরিত্র-editor, কণ্ঠ-প্রস্তাব, voice test, SFX)। আসল ফোনে নয় |
+
+**Mutation যাচাই:** ৭টি আচরণ ইচ্ছে করে ভেঙে (প্রস্তাবে gender-মেলানো, `verified` সীমা ৪→৩, একবারের শব্দের দেরি, motion-সীমা, AAC headroom, "না শুনে নম্বর নয়" নিয়ম, effects-মাত্রা সমতা) নতুন test চালিয়েছি: **৭টিই ধরা পড়েছে**, তারপর কোড আগের অবস্থায় ফিরিয়ে আবার সব পাস দেখেছি।
+
+**টেস্ট লেখার সময় যা ধরা পড়েছিল ও ঠিক হয়েছে (সবই নতুন কোডে):** (১) নীরব SFX ফাইল -৯১ dB হিসেবে আসে, `-inf` নয়: প্রথমে নীরব ধরা পড়ছিল না। (২) gain সীমায় ঠেকলে loudness-loop একই pass বারবার চালানোর সম্ভাবনা ছিল (লেখার সময় যুক্তি দেখে ধরেছি): এখন থেমে যায়, test আছে। (৩) caption-পরীক্ষা ছবি ছোট করে দেখলে সরু অক্ষর হারাত: এখন ৭২০ পিক্সেলের নিচে নামে না।
+
+### যা মাপা বা যাচাই হয়নি (গুরুত্বপূর্ণ)
+
+- **আসল কোনো বাংলা voice, আসল SFX বা আসল music এই sandbox-এ নেই।** Voice test, SFX ও loudness কৃত্রিম সংকেত ও placeholder-engine দিয়ে পরীক্ষিত। আসল Piper voice-এ Voice test চালানো, শুনে নম্বর দেওয়া আপনার কাজ।
+- Loudness আসল কণ্ঠে মাপা হয়নি। AAC-র ০.৮-১.৩ dB বৃদ্ধি দুটি কৃত্রিম সংকেতে মাপা।
+- `npm run build` এখানে চলেনি; `next dev` দিয়ে ব্রাউজারে চালিয়েছি।
+- GitHub Actions-এ Phase 12-13-এর কিছুই চালানো হয়নি।
+- Voice-test-এ `piper`-নামের engine-এর বদলে placeholder-engine বসিয়ে UI/API পরীক্ষা (আসল Piper model নেই)।
+
+### আপনার করণীয়
+
+1. **`models/voices.json`-এ আপনার voice-গুলোতে `"gender"` (ও `"age"`) লিখুন**, নইলে কণ্ঠ-প্রস্তাব কিছু বলতে পারবে না।
+2. Codespace-এ নতুন zip খুলে **Voice অংশে "Test a voice"** দিয়ে আসল voice শুনে ১-৫ দিন (আপনার ≥৪ ছাড়া কোনো local voice `verified` হবে না)।
+3. **GitHub-এ একটি render চালান** ও জানান: Video অংশের "Automatic checks" ও loudness লাইন কী দেখাল, আর Actions-এ কত সময় লাগল। (Remotion spike 9.8-ও এখনও বাকি, নইলে 13.0 আটকে আছে।)
+4. CC0 SFX/music চাইলে পছন্দের পাতা পাঠান বা Codespace-এ web access দিন; `assets/sources.json`-এ SFX-এর রেকর্ডে `"sfx": "<id>"` লাগবে। তারপর `fetch_assets.py` ও `--approve`।
+5. সিদ্ধান্ত লাগবে: **পরের ধাপে কোনটি আগে** (ক) 13.1-এর নতুন নড়াচড়া (প্রবেশ/প্রস্থান, বসা, মাথা ঘোরানো), (খ) 13.2-13.3 (emotion effect, overlay), (গ) 12.5-এর বাকি ছন্দ ও Parler-TTS adapter (bake-off-এর ফলের পর), (ঘ) 9.8 spike-এর ফল এলে 13.0।
+
+### নতুন বা বদলানো ফাইল (Phase 12 প্রথম অংশের zip-এর তুলনায়)
+
+নতুন: `apps/api/app/voice_engine/{cast_suggest,voice_test}.py`, `apps/api/app/repositories/voice_ratings.py`, `apps/api/app/timeline_engine/effects.py`, `apps/api/app/render_engine/{effects_bed,qa}.py`, `apps/web/src/components/voice-test-panel.tsx`, `apps/api/tests/{test_voice_phase12b,test_sfx_loudness,test_render_qa}.py`।
+বদলানো (ছোট, নির্দিষ্ট): `schemas/{story,voice,render}.py` (Character-এ ২ ক্ষেত্র; voice, test, QA, loudness, settings), `story_engine/assemble.py`, `voice_engine/service.py`, `routers/{voice,render}.py`, `database.py` (`voice_ratings`), `config.py` (`SFX_DIR`), `render_engine/{audio,captions,asset_manifest,pipeline,service,package,github_runner,github_remote}.py`, `timeline_engine/{settings,timeline}.py`, `scripts/fetch_assets.py` (`sfx` ক্ষেত্র), `apps/web` (`character-editor`, `voice-studio`, `render-studio`, `lib/api.ts`, `types/{story,voice,render}.ts`), `.env.example`, `docs/{voice-engine,render-engine}.md`, `assets/sfx/README.md`, `tests/{render_fixtures,test_render_fonts_captions,test_bundled_assets,test_asset_manifest}.py`।
+`apps/web/node_modules` ও `.next` zip-এ নেই।
+
+## Phase 13 (সমাপ্তি) ও Phase 14 (প্রথম অংশ), ৯ ডিসেম্বর ২০২৬
+
+আপনার নির্দেশ: Progress.md দেখে Phase 13 শেষ করা, তারপর Phase 14 শুরু। আগের অংশের শেষে ৪টি পথের মধ্যে (ক) 13.1-এর নতুন নড়াচড়া ও (খ) 13.2-13.3 আমি করেছি, কারণ (ঘ) 13.0 এখনও 9.8-এর ফলের জন্য আটকে, আর (গ) bake-off-এর শোনা ফল ছাড়া হয় না। 13.4 ও 13.5-ও করেছি, কারণ Phase 13 সেগুলো ছাড়া শেষ হয় না।
+
+### Phase 13: যা এখন আছে
+
+**সব কিছু একটি সেটিং `polish`-এর নিচে (ডিফল্ট চালু)।** বন্ধ করলে Phase 12-এর ছবি ও timeline হুবহু, কোনো চিহ্ন থাকে না। বিস্তারিত ও সংখ্যা: `docs/render-engine.md`, "Polish (Phase 13)"।
+
+| কাজ | কী হলো |
+| --- | --- |
+| 13.1 নড়াচড়া | নতুন চরিত্র পাশ থেকে হেঁটে আসে, যে পরের scene-এ নেই সে বেরিয়ে যায় (walk clip); বসা চরিত্র হাঁটে না, বসার সময় সামান্য নেমে স্থির হয়; নীরব চরিত্রের মাথা মাঝেমধ্যে ≤7° কাত হয় |
+| 13.2 emotion | sad: রং ধীরে ফিকে; hopeful: উষ্ণ আলো বাড়ে; tense: vignette স্পন্দিত; fearful: camera-র সামান্য কাঁপুনি |
+| 13.3 overlay | `?`/`!`-এ শেষ হওয়া সংলাপে বক্তার ওপর speech bubble, narration-এ মূল চরিত্রের ওপর thought bubble (**ভেতরে শুধু চিহ্ন, লেখা নয়**); **Title card** (ডিফল্ট বন্ধ) ও **Closing message** (আপনার নিজের ≤160 অক্ষর), libass-এ আঁকা, তাই বাংলা যুক্তাক্ষর ঠিক |
+| 13.4 transition | নতুন `whip`, `zoom`, `flash`; `whip`/`zoom`-এ কাটার ঠিক আগে `whoosh` (Sound effects চালু থাকলে; ফাইল না থাকলে রিপোর্ট)। **শুধু আপনি বাছতে পারবেন, LLM-এর prompt আগের মতোই** |
+| 13.5 hook ও শেষ | প্রথম ছবি ১.২ s-এ কাছ থেকে স্থির হয়, fade-in ০.৫→০.১৫ s; fade-out ০.৯→১.৪ s, শেষ বিরতি ১.০→১.৮ s (Closing message থাকলে ৩.০ s) |
+
+**Phase 13-এর সময় ধরা পড়া একটি আসল ত্রুটি:** আসল preview render-এ Auto QA-র `frames` check ব্যর্থ হলো। FFmpeg-এর নিজের `zoomin` transition-এর মাঝের frame প্রায় সাদা ও সমতল (contrast ০.০)। আমি frame বের করে চোখে দেখে নিশ্চিত হয়েছি, তারপর নিজের zoom-through expression লিখেছি (`frames.zoom_through_expr()`); এখন মাঝের frame-এ contrast আছে, আর একটি test **প্রতিটি transition-এর** মাঝের frame মাপে। পুনরায় render: QA সব পাস, motion ১০০%।
+
+### Phase 14 (প্রথম অংশ)
+
+1. **Scene যোগ, মোছা, ক্রম বদল** (Phase 4-এ বাদ যাওয়া কাজ), API ও UI দুটোই: প্রতিটি scene-কার্ডে Move up / Move down / Add a scene after this / Delete scene (দুই ধাপে)। Scene-id চিরস্থায়ী, তাই voice ও ছবির বাছাই scene-এর সঙ্গে যায়। নতুন scene-এর কথা আপনার নিজের; সে আগের scene-এর জায়গা, চরিত্র ও tag ধরে শুরু করে। `docs/story-engine.md`-এ বিস্তারিত।
+2. **একটি গুরুত্বপূর্ণ আবিষ্কার:** approve gate-এর একটি নিয়ম বলত "scene id অবশ্যই scene-001, 002, ... ক্রমে", তাই মাঝের scene মুছলে বা সরালে storyboard কখনোই পরিষ্কার হতো না। এই কারণেই Phase 4-এ কাজটা বাদ গিয়েছিল। নিয়মটি **শুধু gate থেকে** তুলেছি (`scene_problems(ordered_ids=False)`); LLM-এর উত্তরে এখনও ক্রমিক id লাগে। **Coverage যাচাই অক্ষত:** scene মুছলে "storyboard holds only N%", গল্পে নেই এমন কথা যোগ করলে "text that are not in the story", ক্রম বদলালে "line(s) ... in a different order" দেখায়। আপনি জেনেশুনে "approve anyway" করতে পারেন।
+3. **Wizard stepper** (Story, Storyboard, Voice, Visuals, Video): প্রতিটিতে অবস্থা-বিন্দু (done / ready / needs you / working / next / locked) ও এক লাইনে "এরপর কী" বা "কেন বন্ধ"। Voice ও Video approve ছাড়া বন্ধ (API-ও তাই করে); Visuals শুধু storyboard চায়। ফোনে সরু হলে পাশে স্ক্রল করে।
+4. **একটি পুরোনো ত্রুটি ঠিক:** পাতা problem-তালিকা আবার পড়ত শুধু প্রকল্পের `updated_at` বদলালে, কিন্তু সেটি সেকেন্ডের হিসাবে। এক সেকেন্ডের মধ্যে দুটি বদল (scene সরিয়ে আবার যোগ) করলে পুরোনো তালিকা দেখাত। Browser-এ চালিয়ে ধরা পড়ে; এখন storyboard নিজেই চাবি।
+
+### Tests
+
+| | আগে | এখন |
+| --- | --- | --- |
+| Backend (`pytest`) | 1316 pass | **1389 pass, 0 fail, 0 skip.** চার ভাগে (প্রতিটি ফাইল ঠিক একবার) ৩৩৯ + ২৯৩ + ৩৪৯ + ৪০৪ = ১৩৮৫; তারপর voice-এর ৪টি test যোগ করে `test_phase14_scenes.py` আলাদা চালিয়েছি (২৫ পাস) |
+| নতুন test (+৭৩) | | `test_phase13_polish.py` (৪৮: প্রবেশ/প্রস্থান, bubble, mood, hook, timeline, card, transition, whoosh, package, আসল render), `test_phase14_scenes.py` (২৫: যোগ/মোছা/সরানো, API, gate-এর সততা, **voice scene-এর সঙ্গে টিকে থাকে**) |
+| বদলানো পুরোনো test | | `test_timeline.py`-এ ২টি, **ইচ্ছাকৃত:** polish ডিফল্ট চালু, তাই শেষ বিরতি ১.০→১.৮ s (পুরোনো মান `polish=False`-এ আলাদা assert-এ আছে)। কোনো test দুর্বল করা হয়নি |
+| Web `tsc --noEmit` | পাস | পাস |
+| Browser (৩৯০x৮৪৪ headless Chromium) | | **২৫/২৫ check, console/page error ০টি:** draft-এ ৩টি step বন্ধ; scene সরানো, যোগ, মোছা (gate-এর বার্তাসহ); approve-এর পর কিছু বন্ধ নয়; পাতা পাশে স্ক্রল করে না। Script: `scripts/ui-check/` |
+
+**Mutation যাচাই:** নতুন আচরণের ১০টি ইচ্ছে করে ভেঙে (hook, প্রথম scene-এ প্রবেশ নেই, প্রবেশের দিক, শুধু ভয়ে কাঁপুনি, অনুপস্থিত বক্তার bubble, দ্বিগুণ whoosh, closing card-এর পড়ার সময়, LLM-কে নতুন transition না দেওয়া, ফন্ট না থাকলে card বাদ, ছবিতে hook-এর zoom) test চালিয়েছি। **প্রথমবার ৮/১০ ধরা পড়ল; ২টি ফসকাল** (ছবিতে hook লাগছে কি না, আর ফন্ট ছাড়া card বাদ পড়ছে কি না)। test শক্ত করে ২টিই ধরেছি: এখন **১০/১০**।
+
+**Browser-এ দেখে ধরা ও ঠিক করা (আমার নিজের কোডের ভুল):** (১) বোতামের `aria-label` ("Move scene 1 down") দৃশ্যমান লেখা ("Move down") থেকে আলাদা, তাই screen reader ও voice control-এ নাম মেলে না: এখন "Move down scene 1"। (২) stepper-এর chip-এ "1." আর "Story" দুই লাইনে ভাঙছিল: এখন এক লাইনে। (৩) উপরের `updated_at` ত্রুটি। এ ছাড়া আমার প্রথম screenshot ভুল জায়গার ছিল, চোখে দেখে ধরে আবার নিয়েছি (`docs/images/ui-phase14-*.png`)।
+
+### যা মাপা বা যাচাই হয়নি (গুরুত্বপূর্ণ)
+
+- **Phase 13-এর গ্রহণ-মানদণ্ড "Golden Story থেকে 9:16 ভিডিও, Appendix D ≥ 8/10" যাচাই হয়নি।** আসল বাংলা voice, আসল music ও SFX এখানে নেই, আর ১০-পয়েন্ট চেকলিস্টের অনেকটাই শুনে/দেখে বিচার (hook, কণ্ঠ আলাদা কি না, শেষ স্পষ্ট কি না)। আমি শুধু ৩-scene নমুনা ও G1 storyboard-এ চালিয়েছি।
+- **১০৮০x১৯২০-এ polish-করা ভিডিও চোখে দেখিনি।** দেখেছি ৪০৫x৭২০ ও ৬৪০x৩৬০-এর frame (bubble, card, zoom-through, শেষ fade)। অনুপাত একই, তবু আসল মাপে card ও bubble-এর আকার আপনার চোখে দেখা বাকি।
+- **GitHub-এ কিছুই চালানো হয়নি।** Render-সময় এই sandbox-এ: ১৩.২ s-এর preview ~১৩ s। GitHub runner-এর সময় ও minutes অজানা।
+- **13.0 Remotion শুরু হয়নি:** 9.8 spike-এর ফল (GitHub-এ) এখনও আসেনি। Phase 14-এর "Remotion `<Player>` preview"-ও একই কারণে আটকে।
+- **bubble-এর সীমা:** শুধু লাইনের **শেষের** `?`/`!` ধরা হয়; লাইনের মাঝের প্রশ্ন নয়। ভেতরে লেখা নেই, শুধু চিহ্ন। মাথা ঘোরানো আসলে মাথার কাত, সত্যিকারের পাশ-ফেরা নয়। হাঁটা সামনে-মুখী walk clip (পাশ-হাঁটার rig Phase 11.6-এর বড় কাজ, আলাদা)।
+- **13.2-এর "রাতের ঘরে জানালার আলো" ও 13.3-এর "ভিড়ের উপর ভাসমান বাক্য" করিনি।** প্রথমটির জন্য জানালার অবস্থান জানা লাগে, দ্বিতীয়টিতে ছবির ভেতরে আপনার লেখা বসাতে হয় (card-এর মতো ফন্ট-পথে করা যায়, তবে নকশা ঠিক করতে হবে)।
+- **Hook একটি camera push-in, বিষয়বস্তু নয়।** "প্রথম ৩ সেকেন্ডে প্রশ্ন" আমি বানাইনি, কারণ D1 (LLM কথা লেখে না)। গল্পের প্রথম লাইনই hook হবে।
+- **Scene যোগ/সরানো/মোছার পর:** voice test দিয়ে যাচাই করেছি (placeholder voice): সব scene-এর voice বানানোর পর scene যোগ করলে আগেরগুলো `ready` থাকে ও শুধু নতুনটি `pending` (generate চাপলে ঠিক ১টি তৈরি হয়); সরালে সব `ready`, কিছু আবার তৈরি হয় না; মুছলে তার voice যায়, অন্যটি থাকে। **ছবি (visual) ও পুরো render যোগ-করা বা সরানো scene দিয়ে আলাদা করে চালাইনি।** ছবির বাছাই scene-id-র নিচে থাকে এবং মুছলে সরে (test আছে), কিন্তু সেই scene-এর ছবি আঁকা/render আমি দেখিনি।
+- Phase 14-এর বাকি: scene-কার্ডে preview thumbnail ও shot তালিকা, "গল্প বনাম scene" diff, ত্রুটি-প্যানেল, shot-দৈর্ঘ্য স্লাইডার, "Vertical short" template ডিফল্ট, সব অংশের ফোন-viewport পর্যালোচনা। **শুরু হয়নি।**
+- `npm run build` এখানে চলে না (sandbox-এ Google Fonts নামে না); `tsc` ও `next dev` দিয়ে যাচাই।
+
+### আচরণ বদল: আপনার জানা দরকার
+
+1. **`polish` ডিফল্ট চালু,** তাই Phase 13-এর পরে সব প্রকল্পের render hash বদলায়: আগের ভিডিও "outdated" দেখাবে ও আবার render লাগবে। ভিডিও ~০.৮ s লম্বা (শেষের বিরতি)। না চাইলে Video অংশে "Polish" বন্ধ করুন।
+2. `title_card` ও `end_card_text` ডিফল্টে বন্ধ/খালি।
+3. Approve gate আর scene-id-র ক্রম চায় না (শুধু gate-এ)।
+
+### আপনার করণীয়
+
+1. **একটি G3 (`my life my rules`) বা G1 ভিডিও আসল voice দিয়ে render করে দেখুন:** hook, bubble, প্রবেশ/প্রস্থান, শেষ fade কেমন লাগল, আর **Appendix D-র ১০টি প্রশ্নে আপনার নম্বর** (লক্ষ্য ≥৮)। এটি ছাড়া Phase 13 "শেষ" বলা যায় না।
+2. **GitHub-এ একটি render চালিয়ে** সময় ও minutes জানান; সঙ্গে Remotion spike 9.8-এর ফল।
+3. Codespace-এ ফোনে Storyboard-এ scene সরিয়ে/যোগ করে/মুছে দেখুন (`scripts/ui-check/` ল্যাপটপে চালানোর জন্য)।
+4. সিদ্ধান্ত লাগবে: **পরের ধাপে কোনটি আগে** (ক) Phase 14-এর বাকি (scene preview-thumbnail ও shot তালিকা, diff, ত্রুটি-প্যানেল), (খ) 13.2-13.3-এর বাকি দুটি (জানালার আলো, ভিড়ের ওপর ভাসমান বাক্য), (গ) 12.5-এর ছন্দ ও Parler-TTS (bake-off-এর পর), (ঘ) 9.8 spike-এর ফল এলে 13.0 ও Remotion `<Player>`।
+
+### নতুন বা বদলানো ফাইল (Phase 13 প্রথম অংশের zip-এর তুলনায়)
+
+নতুন: `apps/api/app/visual_engine/polish.py`, `apps/api/tests/{test_phase13_polish,test_phase14_scenes}.py`, `apps/web/src/lib/steps.ts`, `apps/web/src/components/project-steps.tsx`, `scripts/ui-check/{seed,phase14_check}.py`, `docs/images/ui-phase14-{stepper,scenes}.png`।
+বদলানো (ছোট, নির্দিষ্ট): `schemas/{story,render,project}.py` (নতুন transition, polish সেটিং, scene-body), `story_engine/{editing,prompts,scene_builder,gate}.py`, `routers/storyboard.py`, `repositories/visuals.py`, `timeline_engine/{settings,timeline,effects}.py`, `visual_engine/{svg,rig,motion}.py`, `render_engine/{frames,video,pipeline,captions,package,service}.py`, `apps/web` (`storyboard-view`, `render-studio`, `projects/[id]/page`, `lib/api.ts`, `types/{story,render}.ts`), `docs/{render-engine,story-engine}.md`, `tests/test_timeline.py`।
+`apps/web/node_modules` ও `.next` zip-এ নেই।

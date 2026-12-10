@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CharacterEditor } from "@/components/character-editor";
 import { SceneEditor } from "@/components/scene-editor";
 import { Button } from "@/components/ui/button";
+import { Field, Input, Textarea } from "@/components/ui/fields";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatSeconds, humanize } from "@/lib/format";
@@ -76,12 +77,30 @@ interface Props {
   /** When these are given, the storyboard becomes editable. Throw to report a failed save. */
   onSaveScene?: (scene: Scene) => Promise<void>;
   onSaveCharacter?: (character: Character) => Promise<void>;
+  /** Phase 14. When given, scenes can be added after a scene, deleted and moved. Throw to report a failure. */
+  onAddScene?: (narration: string, title: string, after: string) => Promise<void>;
+  onDeleteScene?: (sceneId: string) => Promise<void>;
+  onMoveScene?: (sceneId: string, direction: "up" | "down") => Promise<void>;
 }
 
 type Editing = { kind: "scene" | "character"; id: string } | null;
 
-export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: Props) {
+export function StoryboardView({
+  story,
+  ratio,
+  onSaveScene,
+  onSaveCharacter,
+  onAddScene,
+  onDeleteScene,
+  onMoveScene,
+}: Props) {
   const [editing, setEditing] = useState<Editing>(null);
+  // Scene structure: which scene a new scene is being written after, which one is asked "delete?", and what failed.
+  const [adding, setAdding] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ narration: "", title: "" });
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [structureError, setStructureError] = useState<string | null>(null);
   const names = new Map(story.characters.map((c) => [c.id, c.name]));
   const [places, setPlaces] = useState<{ id: string; label: string }[] | undefined>(undefined);
   const hasDirection = story.scenes.some((scene) => scene.direction);
@@ -100,6 +119,34 @@ export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: P
   async function saveCharacter(character: Character) {
     await onSaveCharacter?.(character);
     setEditing(null);
+  }
+
+  /** Run one change to the scene list; a failure is shown above the list and nothing else is touched. */
+  async function change(action: () => Promise<void>) {
+    setBusy(true);
+    setStructureError(null);
+    try {
+      await action();
+      return true;
+    } catch (err) {
+      setStructureError(err instanceof Error ? err.message : "The change could not be made.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitNewScene(after: string) {
+    const ok = await change(async () => onAddScene?.(draft.narration.trim(), draft.title.trim(), after));
+    if (ok) {
+      setAdding(null);
+      setDraft({ narration: "", title: "" });
+    }
+  }
+
+  async function confirmDelete(sceneId: string) {
+    const ok = await change(async () => onDeleteScene?.(sceneId));
+    if (ok) setConfirming(null);
   }
 
   return (
@@ -165,6 +212,11 @@ export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: P
 
       <section className="space-y-2">
         <h3 className="text-xl font-semibold">Scenes</h3>
+        {structureError ? (
+          <p role="alert" className="border border-black px-4 py-3 text-sm">
+            {structureError}
+          </p>
+        ) : null}
         <ol className="divide-y divide-neutral-200 border-y border-neutral-200">
           {story.scenes.map((scene, index) => {
             const isEditing = editing?.kind === "scene" && editing.id === scene.id;
@@ -205,14 +257,108 @@ export function StoryboardView({ story, ratio, onSaveScene, onSaveCharacter }: P
                       <Meta label="Length" value={formatSeconds(scene.estimated_duration_seconds)} />
                       <Meta label="Transition" value={humanize(scene.transition)} />
                     </dl>
-                    {onSaveScene ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setEditing({ kind: "scene", id: scene.id })}
-                      >
-                        Edit scene
-                      </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onSaveScene ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditing({ kind: "scene", id: scene.id })}
+                        >
+                          Edit scene
+                        </Button>
+                      ) : null}
+                      {onMoveScene ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Move up scene ${index + 1}`}
+                            disabled={busy || index === 0}
+                            onClick={() => void change(async () => onMoveScene(scene.id, "up"))}
+                          >
+                            Move up
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Move down scene ${index + 1}`}
+                            disabled={busy || index === story.scenes.length - 1}
+                            onClick={() => void change(async () => onMoveScene(scene.id, "down"))}
+                          >
+                            Move down
+                          </Button>
+                        </>
+                      ) : null}
+                      {onAddScene ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => {
+                            setAdding(adding === scene.id ? null : scene.id);
+                            setConfirming(null);
+                          }}
+                        >
+                          Add a scene after this
+                        </Button>
+                      ) : null}
+                      {onDeleteScene && story.scenes.length > 1 ? (
+                        confirming === scene.id ? (
+                          <span className="flex items-center gap-2 text-sm">
+                            Delete this scene?
+                            <Button size="sm" disabled={busy} onClick={() => void confirmDelete(scene.id)}>
+                              Yes, delete
+                            </Button>
+                            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirming(null)}>
+                              Keep it
+                            </Button>
+                          </span>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirming(scene.id);
+                              setAdding(null);
+                            }}
+                          >
+                            Delete scene
+                          </Button>
+                        )
+                      ) : null}
+                    </div>
+                    {adding === scene.id ? (
+                      <div className="space-y-4 border-t border-neutral-200 pt-4">
+                        <p className="text-sm text-neutral-600">
+                          The new scene starts in the same place, with the same people, as this one. Write its narration in
+                          your own words: the program writes none. You can change everything else afterwards.
+                        </p>
+                        <Field label="Narration" htmlFor={`new-narration-${scene.id}`}>
+                          <Textarea
+                            id={`new-narration-${scene.id}`}
+                            className="min-h-32"
+                            value={draft.narration}
+                            onChange={(event) => setDraft({ ...draft, narration: event.target.value })}
+                          />
+                        </Field>
+                        <Field label="Title (optional)" htmlFor={`new-title-${scene.id}`}>
+                          <Input
+                            id={`new-title-${scene.id}`}
+                            maxLength={120}
+                            value={draft.title}
+                            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+                          />
+                        </Field>
+                        <div className="flex flex-wrap gap-3">
+                          <Button size="sm" disabled={busy || draft.narration.trim() === ""} onClick={() => void submitNewScene(scene.id)}>
+                            {busy ? "Adding" : "Add scene"}
+                          </Button>
+                          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAdding(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                 )}

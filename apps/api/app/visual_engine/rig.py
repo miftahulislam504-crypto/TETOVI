@@ -22,14 +22,19 @@ import hashlib
 import math
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from app.visual_engine.polish import glance, stage_state
+from app.visual_engine.poses import HELD_ARMS, POSE_JOINTS
+
 JOINT_LIMITS: Dict[str, Tuple[float, float]] = {
     "arm_l": (-20.0, 175.0), "arm_r": (-20.0, 175.0),
-    "elbow_l": (0.0, 140.0), "elbow_r": (0.0, 140.0),
+    "elbow_l": (0.0, 165.0), "elbow_r": (0.0, 165.0),
     "leg_l": (-25.0, 25.0), "leg_r": (-25.0, 25.0),
     "head": (-20.0, 20.0), "lift": (0.0, 24.0), "blink": (0.0, 1.0),
 }
 MOUTHS = ("rest", "small", "mid", "wide")
-CLIPS = ("stand", "walk", "raised")  # the poses of the library; each is also an animation clip
+# The poses of the library; each is also an animation clip. Phase 11 added the poses of poses.py:
+# a pose with no clip of its own holds its joint values at rest, with the same breathing and blinking.
+CLIPS = ("stand", "walk", "raised") + tuple(POSE_JOINTS)
 
 # How a body carries each emotion when it is not doing anything else:
 # (arms out, elbows bent, head tilt, energy). Energy scales sway, gestures and steps.
@@ -113,11 +118,12 @@ def _clip_raised(t: float, seed: str, energy: float) -> dict:
 
 
 def joints_at(person: dict, emotion: str, t: float, *, speaking: float = 0.0,
-              mouth: Optional[str] = None) -> dict:
+              mouth: Optional[str] = None, head_turn: float = 0.0) -> dict:
     """The rig pose of one character `t` seconds into the scene.
 
     `person` is a character of the composition (id, pose). `speaking` is `speech_level` at this
-    moment and `mouth` the mouth shape of the voice at this moment, or None.
+    moment and `mouth` the mouth shape of the voice at this moment, or None. `head_turn` (Phase 13) is extra head
+    tilt in degrees, for a glance.
     """
     seed = person["id"]
     arm_out, elbow, head_base, energy = POSTURE.get(emotion, POSTURE[DEFAULT_EMOTION])
@@ -141,19 +147,29 @@ def joints_at(person: dict, emotion: str, t: float, *, speaking: float = 0.0,
 
     if clip == "walk":
         joints.update(_clip_walk(t, seed, energy))
+    elif clip == "run":
+        joints.update(_clip_walk(t, seed, energy * 1.5))
+        joints["arm_l"], joints["arm_r"] = 40.0 + 10.0 * math.sin(idle * 9), 40.0 - 10.0 * math.sin(idle * 9)
+        joints["elbow_l"] = joints["elbow_r"] = 85.0
     elif clip == "raised":
         joints.update(_clip_raised(t, seed, energy))
+    elif clip in POSE_JOINTS:  # a held pose: its joints, with the breathing sway on top
+        base = POSE_JOINTS[clip]
+        joints.update({"arm_l": base["arm_l"] + 0.5 * sway, "arm_r": base["arm_r"] - 0.5 * sway,
+                       "elbow_l": base["elbow_l"], "elbow_r": base["elbow_r"]})
 
     if speaking > 0.0:
         # Talking: the head nods and the free hand makes small gestures, more with more energy.
         beat = 2 * math.pi * 1.55 * t + 2 * math.pi * _phase(seed, "talk")
         gesture = 0.5 + 0.5 * math.sin(beat * 0.5 + 0.6)
         joints["head"] += speaking * 2.6 * energy * math.sin(beat)
-        if clip != "raised":
+        held = HELD_ARMS.get(clip, set())
+        if clip != "raised" and "r" not in held:
             joints["elbow_r"] += speaking * (30.0 + 55.0 * gesture) * min(energy, 1.4)
             joints["arm_r"] += speaking * (14.0 + 22.0 * gesture) * min(energy, 1.4)
         if clip == "stand":
             joints["elbow_l"] += speaking * 8.0 * energy * (1.0 - gesture)
+    joints["head"] += head_turn
     if mouth in MOUTHS:
         joints["mouth"] = mouth
     return clean_joints(joints)
@@ -180,16 +196,24 @@ def mouth_at(entries: Sequence[dict], t: float) -> Optional[str]:
 
 
 def poses_for(composition: dict, emotion: str, lipsync: Sequence[dict], *, video_time: float,
-              scene_time: float) -> Dict[str, dict]:
+              scene_time: float, polish: Optional[dict] = None, scene_seconds: float = 0.0) -> Dict[str, dict]:
     """The rig pose of every drawn character at one moment of a scene.
 
     `video_time` is the clock the lip-sync entries use; `scene_time` is seconds since the scene
-    came on screen, which drives the movement.
+    came on screen, which drives the movement. With the scene's `polish` plan (Phase 13) a character who is walking
+    in or out takes the walking clip, and one who is quiet glances aside now and then.
     """
     poses: Dict[str, dict] = {}
     for person in composition["characters"]:
         mine: List[dict] = [e for e in lipsync if e["speaker_id"] == person["id"]]
         level = speech_level(video_time, [(e["start"], e["end"]) for e in mine])
-        poses[person["id"]] = joints_at(person, emotion, max(scene_time, 0.0), speaking=level,
-                                        mouth=mouth_at(mine, video_time))
+        drawn, turn = person, 0.0
+        if polish:
+            walking = stage_state(person, polish, scene_time, scene_seconds, composition["canvas"]["width"])["walking"]
+            if walking:
+                drawn = {**person, "pose": "walk"}
+            if level == 0.0 and not walking:
+                turn = glance(_phase(person["id"], "glance"), max(scene_time, 0.0))
+        poses[person["id"]] = joints_at(drawn, emotion, max(scene_time, 0.0), speaking=level,
+                                        mouth=mouth_at(mine, video_time), head_turn=turn)
     return poses

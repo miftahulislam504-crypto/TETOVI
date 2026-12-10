@@ -3,7 +3,7 @@
 `draw_prop` returns (svg, width, height) in the prop's own units; the composer scales and
 places it. `c` re-colours a daylight colour for the time of day; `lit` is true after dark.
 """
-from typing import Callable, Tuple
+from typing import Callable, Optional, Tuple
 
 from app.visual_engine.canvas import num
 from app.visual_engine.colors import darken
@@ -106,5 +106,10 @@ PROP_DRAWERS = {
 FRONT_PROPS = {"flowers", "rock"}
 
 
-def draw_prop(prop_id: str, c: Tone, lit: bool) -> Tuple[str, float, float]:
-    return PROP_DRAWERS[prop_id](c, lit)
+def draw_prop(prop_id: str, c: Tone, lit: bool, state: Optional[str] = None) -> Tuple[str, float, float]:
+    """One prop. `state` is read by the props that have one (the wall clock's time, as "H:MM")."""
+    drawer = PROP_DRAWERS.get(prop_id)
+    if drawer is None:  # the props of Phase 11 live in props_more.py, which imports this module
+        from app.visual_engine.props_more import MORE_DRAWERS
+        drawer = MORE_DRAWERS[prop_id]
+    return drawer(c, lit, state) if prop_id == "wall_clock" else drawer(c, lit)

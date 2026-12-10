@@ -1,6 +1,6 @@
 // Mirrors apps/api/app/schemas/voice.py. Keep the two in sync.
 import type { Job } from "./project";
-import type { Emotion, Language } from "./story";
+import type { AgeGroup, Emotion, Gender, Language } from "./story";
 
 export interface VoiceInfo {
   id: string;
@@ -14,6 +14,46 @@ export interface VoiceInfo {
   detail: string;
   /** The voice acts the emotion itself, so its speed and pitch are not bent afterwards. */
   native_emotion: boolean;
+  /** Letters per second at normal speed, when measured (the yardstick of the audio check). */
+  chars_per_second: number | null;
+  gender: "" | "female" | "male" | "neutral";
+  age: "" | "child" | "young" | "adult" | "older";
+  /** Where the tick comes from: the flag in models/voices.json, or a listening rating of 4 or more. */
+  verified_by: "" | "config" | "listening test";
+  rating: number | null;
+  rating_note: string;
+  /** The voice's model or settings changed after it was rated, so the rating no longer counts. */
+  rating_outdated: boolean;
+}
+
+export interface VoiceTestLine {
+  number: number;
+  text: string;
+  /** The sample for this line was made with the voice as it is now. */
+  ready: boolean;
+}
+
+export interface VoiceTest {
+  voice_id: string;
+  label: string;
+  lines: VoiceTestLine[];
+  /** False for development placeholder tones. */
+  can_verify: boolean;
+  rating: number | null;
+  note: string;
+  rating_outdated: boolean;
+  verified_score: number;
+  verified: boolean;
+}
+
+export interface CastSuggestion {
+  character_id: string;
+  name: string;
+  /** null: no voice could be matched, `reason` says why. */
+  voice_id: string | null;
+  reason: string;
+  /** Who else has the same voice when voices ran out ("narrator" or a character id). */
+  shared_with: string[];
 }
 
 export interface VoiceList {
@@ -65,6 +105,27 @@ export interface VoiceSegment {
   prosody: Prosody;
   overrides: SegmentOverrides;
   chunks: VoiceChunk[];
+  /** What the voice is given, when it differs from `text`: numbers in words, dictionary spellings. */
+  spoken: string | null;
+  qa: SegmentQa | null;
+}
+
+export type QaStatus = "ok" | "warn" | "fail";
+
+export interface QaIssue {
+  code: string;
+  level: "warn" | "fail";
+  message: string;
+}
+
+/** The audio check of one ready line (Phase 12.4). */
+export interface SegmentQa {
+  status: QaStatus;
+  /** Where the expected pace came from: the voice's measured pace, this project's own lines, or a guess. */
+  basis: "voice" | "learned" | "default";
+  issues: QaIssue[];
+  metrics: Record<string, number | null>;
+  attempts?: number;
 }
 
 export interface SceneVoice {
@@ -85,6 +146,9 @@ export interface CastMember {
   voice_id: string | null;
   /** The voice that really speaks: the choice, else the project's voice. */
   effective_voice_id: string | null;
+  /** From the story (Phase 12.3). */
+  gender: Gender;
+  age_group: AgeGroup;
 }
 
 export interface VoiceState {
@@ -96,7 +160,16 @@ export interface VoiceState {
   cast: CastMember[];
   /** How emotion is performed: each line on its own, or shaped by the lines around it. */
   emotion_model: EmotionModel;
+  /** How English words inside Bengali text are spoken. */
+  english_words: EnglishWords;
+  /** Lines by audio-check result. */
+  qa_summary: { ok: number; warn: number; fail: number; unchecked: number };
 }
+
+export type EnglishWords = "phonetic" | "as_is";
+
+/** Written word or phrase -> how it is spelled so the voice says it right. */
+export type PronunciationEntries = Record<string, string>;
 
 export interface GenerateVoiceResponse {
   state: VoiceState;

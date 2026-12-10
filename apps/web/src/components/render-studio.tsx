@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/fields";
+import { Field, Input, Select } from "@/components/ui/fields";
 import { api, files } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatClock, formatDate, formatSeconds, humanize } from "@/lib/format";
@@ -345,6 +345,16 @@ function LogView({ jobId, refreshKey }: { jobId: string; refreshKey: string }) {
   );
 }
 
+const QA_LABEL: Record<string, string> = {
+  format: "Format",
+  duration: "Length",
+  loudness: "Loudness",
+  motion: "Motion",
+  frames: "Picture",
+  captions: "Captions",
+};
+const QA_STATUS: Record<string, string> = { pass: "passed", fail: "failed", skipped: "not checked" };
+
 function LatestRender({ job, current }: { job: RenderJob; current: boolean }) {
   const video = job.video;
   const hasVideo = job.files.some((file) => file.name === "video.mp4");
@@ -371,6 +381,31 @@ function LatestRender({ job, current }: { job: RenderJob; current: boolean }) {
               {formatBytes(video.bytes)}
             </p>
           ) : null}
+          {job.loudness && job.loudness.lufs !== null && job.loudness.true_peak_dbtp !== null ? (
+            <p className="text-sm text-neutral-500">
+              Loudness {job.loudness.lufs.toFixed(1)} LUFS, true peak {job.loudness.true_peak_dbtp.toFixed(1)} dBTP.{" "}
+              {job.loudness.within_target
+                ? `Inside the target of ${job.loudness.target_lufs} LUFS and at most ${job.loudness.true_peak_limit_dbtp} dBTP.`
+                : `Outside the target of ${job.loudness.target_lufs} LUFS and at most ${job.loudness.true_peak_limit_dbtp} dBTP.`}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {job.qa ? (
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">
+            Automatic checks: {job.qa.passed ? "none failed" : `${job.qa.checks.filter((c) => c.status === "fail").length} failed`}
+          </h4>
+          <ul className="space-y-1 text-sm">
+            {job.qa.checks.map((check) => (
+              <li key={check.key}>
+                <span className="font-medium">
+                  {QA_LABEL[check.key] ?? check.key}, {QA_STATUS[check.status]}.
+                </span>{" "}
+                <span className="text-neutral-500">{check.message}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
       <ul className="flex flex-wrap gap-3">
@@ -420,6 +455,8 @@ export function RenderStudio({ project }: { project: Project }) {
   const [live, setLive] = useState<RenderJob | null>(null);
   const [musicVolume, setMusicVolume] = useState(0.5);
   const [ambienceVolume, setAmbienceVolume] = useState(0.5);
+  const [effectsVolume, setEffectsVolume] = useState(0.5);
+  const [endCard, setEndCard] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -446,6 +483,8 @@ export function RenderStudio({ project }: { project: Project }) {
     if (overview) {
       setMusicVolume(overview.settings.music_volume);
       setAmbienceVolume(overview.settings.ambience_volume);
+      setEffectsVolume(overview.settings.effects_volume);
+      setEndCard(overview.settings.end_card_text);
     }
   }, [overview]);
 
@@ -485,7 +524,7 @@ export function RenderStudio({ project }: { project: Project }) {
     }
   }
 
-  function commitVolume(key: "music_volume" | "ambience_volume", value: number) {
+  function commitVolume(key: "music_volume" | "ambience_volume" | "effects_volume", value: number) {
     if (overview && overview.settings[key] !== value) void saveSettings({ [key]: value });
   }
 
@@ -607,7 +646,11 @@ export function RenderStudio({ project }: { project: Project }) {
       <section className="space-y-6">
         <h3 className="text-lg font-semibold">Sound and subtitles</h3>
         <div className="grid gap-6 sm:grid-cols-2">
-          <Field label="Subtitles" htmlFor="render-subtitles" hint="Drawn into the picture, or a track the viewer can switch off.">
+          <Field
+            label="Subtitles"
+            htmlFor="render-subtitles"
+            hint="Off unless you turn them on. The .srt file is always saved with the video, whatever you choose."
+          >
             <Select
               id="render-subtitles"
               value={settings.subtitles}
@@ -616,12 +659,32 @@ export function RenderStudio({ project }: { project: Project }) {
                 void saveSettings({ subtitles: event.target.value as SubtitleMode })
               }
             >
+              <option value="off">None</option>
               <option value="burned">Drawn into the picture</option>
               <option value="soft">Separate track</option>
               <option value="both">Both</option>
-              <option value="off">None</option>
             </Select>
           </Field>
+
+          {settings.subtitles === "burned" || settings.subtitles === "both" ? (
+            <Field
+              label="Light up each word"
+              htmlFor="render-subtitle-highlight"
+              hint="Each word turns gold as it is spoken. The word times are estimated from letter counts, so they can be a little off."
+            >
+              <Select
+                id="render-subtitle-highlight"
+                value={settings.subtitle_highlight ? "on" : "off"}
+                disabled={locked}
+                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                  void saveSettings({ subtitle_highlight: event.target.value === "on" })
+                }
+              >
+                <option value="off">No</option>
+                <option value="on">Yes</option>
+              </Select>
+            </Field>
+          ) : null}
 
           <Field
             label="Character movement"
@@ -655,7 +718,7 @@ export function RenderStudio({ project }: { project: Project }) {
             >
               <option value="generated">Made for each scene mood</option>
               <option value="file" disabled={overview.music_files.length === 0}>
-                A file from assets/music
+                A CC0 file from assets/music
               </option>
               <option value="off">None</option>
             </Select>
@@ -676,6 +739,21 @@ export function RenderStudio({ project }: { project: Project }) {
                 ))}
               </Select>
             </Field>
+          ) : null}
+
+          {Object.keys(overview.music_blocked).length > 0 ? (
+            <details className="rounded-lg border border-neutral-200 px-4 py-3 sm:col-span-2">
+              <summary className="cursor-pointer text-sm font-medium">
+                {Object.keys(overview.music_blocked).length} audio file(s) in assets/music cannot be used
+              </summary>
+              <ul className="space-y-2 pt-3 text-sm text-neutral-700">
+                {Object.entries(overview.music_blocked).map(([name, why]) => (
+                  <li key={name}>
+                    <span className="font-medium">{name}</span>: {why}
+                  </li>
+                ))}
+              </ul>
+            </details>
           ) : null}
 
           {settings.music !== "off" ? (
@@ -726,6 +804,112 @@ export function RenderStudio({ project }: { project: Project }) {
                 onPointerUp={() => commitVolume("ambience_volume", ambienceVolume)}
                 onKeyUp={() => commitVolume("ambience_volume", ambienceVolume)}
                 onBlur={() => commitVolume("ambience_volume", ambienceVolume)}
+                className="w-full accent-black disabled:opacity-40"
+              />
+            </Field>
+          ) : null}
+
+          <div className="space-y-2">
+            <label htmlFor="render-effects" className="flex items-center gap-3 text-sm font-medium">
+              <input
+                id="render-effects"
+                type="checkbox"
+                checked={settings.sound_effects}
+                disabled={locked}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => void saveSettings({ sound_effects: event.target.checked })}
+                className="h-4 w-4 accent-black"
+              />
+              Sound effects
+            </label>
+            <p className="text-sm text-neutral-500">
+              A door, a phone buzz, a crowd: the sounds named in each scene. Only approved CC0 files in assets/sfx are
+              used.
+            </p>
+            {settings.sound_effects ? (
+              <p className="text-sm text-neutral-500">
+                {overview.sfx_available.length > 0
+                  ? `Files found for: ${overview.sfx_available.join(", ")}.`
+                  : "No approved sound-effect file was found, so no effect will be added."}{" "}
+                A sound without a file is listed under the warnings above, not skipped quietly.
+              </p>
+            ) : null}
+            {Object.keys(overview.sfx_blocked).length > 0 ? (
+              <ul className="space-y-1 text-sm text-neutral-500">
+                {Object.entries(overview.sfx_blocked).map(([file, why]) => (
+                  <li key={file}>
+                    {file} cannot be used: {why}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="render-polish" className="flex items-center gap-3 text-sm font-medium">
+              <input
+                id="render-polish"
+                type="checkbox"
+                checked={settings.polish}
+                disabled={locked}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => void saveSettings({ polish: event.target.checked })}
+                className="h-4 w-4 accent-black"
+              />
+              Polish
+            </label>
+            <p className="text-sm text-neutral-500">
+              Characters who arrive or leave walk in and out, a sad scene slowly loses its colour and a hopeful one
+              brightens, a question or exclamation gets a small bubble, the video opens with a quick push-in and ends on
+              a slower fade. Quick transitions (whip, zoom) get a whoosh when sound effects are on and a file exists.
+            </p>
+          </div>
+
+          {settings.polish ? (
+            <div className="space-y-4">
+              <label htmlFor="render-title-card" className="flex items-center gap-3 text-sm font-medium">
+                <input
+                  id="render-title-card"
+                  type="checkbox"
+                  checked={settings.title_card}
+                  disabled={locked}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => void saveSettings({ title_card: event.target.checked })}
+                  className="h-4 w-4 accent-black"
+                />
+                Show the title at the start
+              </label>
+              <Field
+                label="Closing message"
+                htmlFor="render-end-card"
+                hint="Your own words, shown after the last line. Leave empty for none. Up to 160 characters."
+              >
+                <Input
+                  id="render-end-card"
+                  type="text"
+                  maxLength={160}
+                  value={endCard}
+                  disabled={locked}
+                  onChange={(event) => setEndCard(event.target.value)}
+                  onBlur={() => {
+                    if (endCard !== settings.end_card_text) void saveSettings({ end_card_text: endCard });
+                  }}
+                />
+              </Field>
+            </div>
+          ) : null}
+
+          {settings.sound_effects ? (
+            <Field label={`Effects volume, ${Math.round(effectsVolume * 100)}%`} htmlFor="render-effects-volume">
+              <input
+                id="render-effects-volume"
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={effectsVolume}
+                disabled={locked}
+                onChange={(event) => setEffectsVolume(Number(event.target.value))}
+                onPointerUp={() => commitVolume("effects_volume", effectsVolume)}
+                onKeyUp={() => commitVolume("effects_volume", effectsVolume)}
+                onBlur={() => commitVolume("effects_volume", effectsVolume)}
                 className="w-full accent-black disabled:opacity-40"
               />
             </Field>

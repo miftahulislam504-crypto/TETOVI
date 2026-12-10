@@ -14,6 +14,9 @@ from app.visual_engine.assets import EXTENSIONS, KINDS, MAX_ASSET_BYTES, sniff_i
 from app.visual_engine.composer import compose_scene, composition_hash, validate_overrides
 from app.visual_engine.library import BACKGROUNDS, PROPS, catalog
 from app.visual_engine.motion import plan_motion
+from app.visual_engine.registry import kit_summary
+from app.visual_engine.scene_graph import build_scene_graph
+from app.story_engine.vocab import load_vocabulary
 from app.visual_engine.raster import FrameRasterizer, RasterError
 from app.visual_engine.svg import Assets, render_frame
 from app.voice_engine.audio import write_atomic
@@ -130,7 +133,8 @@ class VisualService:
                 "error": row["error"] if row and status == "failed" else None,
                 "version": built["hash"], "template": composition["template"],
                 "background": {"id": background["id"], "source": background["source"], "asset_id": background["asset_id"],
-                               "label": "Uploaded image" if background["id"] == "custom" else BACKGROUNDS[background["id"]]},
+                               "label": ("Uploaded image" if background["id"] == "custom"
+                                         else BACKGROUNDS.get(background["id"], "No picture yet"))},
                 "props": [{"id": p["id"], "label": PROPS[p["id"]]} for p in composition["props"]],
                 "weather": composition["weather"],
                 "characters": [{"id": p["id"], "name": p["name"], "expression": p["expression"], "pose": p["pose"],
@@ -139,6 +143,7 @@ class VisualService:
                 "transition_in": motion["transition_in"], "transition_out": motion["transition_out"],
                 "overrides": built["overrides"], "warnings": composition["warnings"],
                 "has_png": status == "ready" and bool(row["png_path"]) and Path(row["png_path"]).is_file(),
+                "coverage": self.coverage_of(composition),
             })
             previous = scene
         characters = [{"id": c["id"], "name": c["name"], "profile": profiles[c["id"]]}
@@ -150,7 +155,40 @@ class VisualService:
             "characters": characters,
             "assets": [self._asset_out(a) for a in assets],
             "scenes": scenes,
+            "coverage": self.coverage_summary(scenes),
         }
+
+    @staticmethod
+    def coverage_of(composition: dict) -> dict:
+        """The resolver's report for one scene, flattened for the editor: every decision, with its colour."""
+        report = composition["resolution"]
+        items = [report["location"]] + list(report["props"])
+        if report["metaphor"]:
+            items.append(report["metaphor"])
+        for cid, pair in report["characters"].items():
+            items += [{**pair["pose"], "character_id": cid}, {**pair["expression"], "character_id": cid}]
+        summary = report["summary"]
+        return {"status": summary["status"], "green": summary["green"], "yellow": summary["yellow"], "red": summary["red"],
+                "v2": report["v2"], "items": items}
+
+    @staticmethod
+    def coverage_summary(scenes: List[dict]) -> dict:
+        counts = {"ok": 0, "review": 0, "unresolved": 0}
+        for scene in scenes:
+            counts[scene["coverage"]["status"]] += 1
+        return {"scenes": len(scenes), "green": counts["ok"], "yellow": counts["review"], "red": counts["unresolved"],
+                "kit": kit_summary(load_vocabulary())}
+
+    def scene_graphs(self, project: dict) -> List[dict]:
+        """The Scene Graph of every scene (see schemas/scene_graph.py)."""
+        storyboard = self._storyboard(project)
+        rows, assets = repo.get_rows(self.conn, project["id"]), repo.list_assets(self.conn, project["id"])
+        graphs, previous = [], None
+        for order, scene in enumerate(storyboard["scenes"], start=1):
+            built = self._build(project, scene, previous, rows, assets)
+            graphs.append(build_scene_graph(scene, built["composition"], order))
+            previous = scene
+        return graphs
 
     @staticmethod
     def _asset_out(row: dict) -> dict:

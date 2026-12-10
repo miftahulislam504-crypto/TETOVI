@@ -2,8 +2,22 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/fields";
-import type { Character } from "@/types/story";
+import { Field, Input, Select, Textarea } from "@/components/ui/fields";
+import type { AgeGroup, Character, Gender } from "@/types/story";
+
+const GENDERS: { value: Gender; label: string }[] = [
+  { value: "unknown", label: "Not said" },
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+];
+
+const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
+  { value: "unknown", label: "Not said" },
+  { value: "child", label: "Child" },
+  { value: "teen", label: "Teenager" },
+  { value: "adult", label: "Adult" },
+  { value: "elder", label: "Elder" },
+];
 
 interface Props {
   character: Character;
@@ -50,6 +64,31 @@ export function CharacterEditor({ character, onSave, onCancel }: Props) {
         </Field>
         <Field label="Age" htmlFor={field("age")}>
           <Input id={field("age")} value={draft.age_description} onChange={(e) => set("age_description", e.target.value)} />
+        </Field>
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field label="Gender" htmlFor={field("gender")} hint="Used to suggest a voice. Leave as Not said if the story does not say.">
+          <Select id={field("gender")} value={draft.gender} onChange={(e) => set("gender", e.target.value as Gender)}>
+            {GENDERS.map((g) => (
+              <option key={g.value} value={g.value}>
+                {g.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Age group" htmlFor={field("age-group")} hint="Also used to suggest a voice.">
+          <Select
+            id={field("age-group")}
+            value={draft.age_group}
+            onChange={(e) => set("age_group", e.target.value as AgeGroup)}
+          >
+            {AGE_GROUPS.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
+              </option>
+            ))}
+          </Select>
         </Field>
       </div>
 

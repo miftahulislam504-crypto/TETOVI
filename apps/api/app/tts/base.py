@@ -53,6 +53,12 @@ class VoiceSpec:
     # True only after the voice passed the benchmark in docs/voice-engine.md.
     verified: bool = False
     license: str = ""
+    # Phase 12 (all optional). `chars_per_second`: letters this voice speaks per second at normal speed, measured with
+    # tools.benchmark_tts; it is the yardstick of the audio check. `gender` and `age` describe the voice so that the
+    # cast can be suggested ("female" | "male" | "neutral"; "child" | "young" | "adult" | "older").
+    chars_per_second: Optional[float] = None
+    gender: str = ""
+    age: str = ""
 
 
 class TTSEngine(Protocol):

@@ -11,12 +11,14 @@ from typing import Dict, List, Optional
 from app.visual_engine.canvas import MARGIN_X, MARGIN_Y, canvas_size, feet_fraction, horizon_fraction
 from app.visual_engine.characters import figure_height, profile_from_bible
 from app.visual_engine.library import (
-    BACKGROUNDS, EXPRESSIONS, FACINGS, POSES, PROPS, WEATHER, classify_background, detect_props, detect_weather,
+    BACKGROUNDS, EXPRESSIONS, FACINGS, POSES, PROPS, WEATHER, detect_weather,
 )
 from app.visual_engine.palette import EMOTION_TINT, EMOTION_VIGNETTE
 from app.visual_engine.props import FRONT_PROPS
+from app.visual_engine.registry import BUILTIN_SURFACE, FRONT_NEW_PROPS, PROP_LAYOUT, UNIT_SIZE
+from app.visual_engine.resolver import resolve_scene
 
-RENDER_VERSION = 1
+RENDER_VERSION = 2  # 2: the composition carries the resolver's report, a symbol layer and the new props
 CUSTOM_PREFIX = "custom:"
 
 
@@ -124,6 +126,57 @@ def _expression_for(scene: dict, character_id: str) -> str:
     return scene["emotion"]
 
 
+_OLD_UNIT_HEIGHT = {"tree": 290, "hut": 215, "lantern": 92, "lamp_post": 310, "boat": 125, "rock": 66,
+                    "fence": 96, "table": 112, "campfire": 80, "flowers": 78}  # height at scale 1, as drawn by props.py
+
+
+def _unit(prop_id: str) -> tuple:
+    """(width, height) of a prop at scale 1."""
+    return UNIT_SIZE[prop_id] if prop_id in UNIT_SIZE else (_PROP_UNIT_WIDTH[prop_id], _OLD_UNIT_HEIGHT[prop_id])
+
+
+def _prop_scale(prop_id: str, share: float, height: float, width: float, portrait: bool) -> float:
+    unit_w, unit_h = _unit(prop_id)
+    scale = share * height / unit_h
+    if portrait:  # a tall frame is narrow: a prop sized by height alone would run off its sides
+        scale = min(scale, _PORTRAIT_PROP_SHARE * width / unit_w)
+    return scale
+
+
+def _place_new_prop(prop_id: str, floor_slot: Optional[float], wall_index: int, surface_index: int, *, width: float,
+                    height: float, feet: float, floor_y: float, portrait: bool, drawer: Optional[str],
+                    placed: List[dict], writer_x: Optional[float]) -> dict:
+    """Where one prop of Phase 11 goes (registry.PROP_LAYOUT says what kind it is).
+
+    A desk goes in front of the person who writes or types; small things go on a desk or table that
+    is in the picture (a drawn prop, or the one a place draws into its background); with none they
+    lie on the floor in front of the people.
+    """
+    layout = PROP_LAYOUT[prop_id]
+    scale = _prop_scale(prop_id, layout["height"], height, width, portrait)
+    out = {"id": prop_id, "layer": "front" if prop_id in FRONT_NEW_PROPS else "back", "scale": round(scale, 3)}
+    if layout["kind"] == "wall":
+        xs = [0.72, 0.12, 0.88, 0.34] if not portrait else [0.80, 0.20, 0.60, 0.40]
+        out.update(x=round(xs[wall_index % len(xs)] * width, 1), y=round(floor_y - layout["lift"] * height, 1))
+    elif layout["kind"] == "surface":
+        support = next((p for p in placed if p["id"] in ("desk", "table")), None)
+        if support is not None:
+            support_w, support_h = _unit(support["id"])
+            top = support["y"] - support_h * support["scale"]
+            out.update(x=round(support["x"] + (surface_index - 1) * support_w * support["scale"] * 0.26, 1), y=round(top + 2, 1),
+                       layer=support["layer"])
+        elif drawer in BUILTIN_SURFACE:
+            x_from, x_to, lift = BUILTIN_SURFACE[drawer]
+            out.update(x=round((x_from + (x_to - x_from) * (0.25 + 0.25 * surface_index)) * width, 1), y=round(floor_y - lift * height + 2, 1))
+        else:
+            out.update(x=round((0.30 + 0.10 * surface_index) * width, 1), y=round(feet + 0.045 * height, 1), layer="front")
+    else:
+        out.update(x=round((floor_slot if floor_slot is not None else 0.5) * width, 1), y=round(feet - 0.012 * height, 1))
+        if prop_id == "desk" and writer_x is not None:
+            out["x"] = round(writer_x, 1)
+    return out
+
+
 def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Optional[dict] = None,
                   asset_kinds: Optional[Dict[str, str]] = None) -> dict:
     overrides = overrides or {}
@@ -131,6 +184,8 @@ def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Option
     width, height = canvas_size(aspect_ratio)
     warnings: List[str] = []
     horizon, feet = horizon_fraction(aspect_ratio) * height, feet_fraction(aspect_ratio) * height
+    floor_y = horizon + 0.05 * height
+    resolution = resolve_scene(story, scene, overrides, asset_kinds)
 
     # background
     chosen = overrides.get("background")
@@ -142,43 +197,20 @@ def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Option
             chosen, asset_id = None, None
     if chosen and not asset_id and chosen not in BACKGROUNDS:
         chosen = None
-    auto = classify_background(scene["location"], scene.get("visual_description", ""))
+    auto = resolution["automatic_background"]
     background = {"id": "custom" if asset_id else (chosen or auto), "asset_id": asset_id,
-                  "source": "custom" if asset_id else ("override" if chosen else "auto")}
+                  "source": "custom" if asset_id else ("override" if chosen else "auto"),
+                  "confidence": resolution["location"]["confidence"]}
     if asset_id:
         background["fallback_id"] = auto
+    place = None if background["id"] == "custom" else background["id"]  # the drawer that is behind the people
 
-    # props
-    prop_ids = overrides.get("props")
-    if prop_ids is None:
-        prop_ids = detect_props(scene["location"], scene.get("visual_description", ""),
-                                auto if background["id"] == "custom" else background["id"])
+    # people
     present = list(scene.get("characters_present", []))
     saved_order = overrides.get("order")
     if saved_order and sorted(saved_order) == sorted(present):  # ignored once the scene's cast has changed
         present = list(saved_order)
     portrait = aspect_ratio == "9:16"
-    xs = _PORTRAIT_PROP_X if portrait else [0.14, 0.86, 0.5 if not present else 0.3]
-    water_mid = None
-    if background["id"] in ("river", "sea"):
-        water_top = horizon + 0.05 * height
-        water_bottom = feet - (0.09 if background["id"] == "river" else 0.10) * height
-        water_mid = (water_top + water_bottom) / 2 + 20
-    props = []
-    for index, prop_id in enumerate(prop_ids):
-        unit_height = {"tree": 290, "hut": 215, "lantern": 92, "lamp_post": 310, "boat": 125, "rock": 66,
-                       "fence": 96, "table": 112, "campfire": 80, "flowers": 78}[prop_id]
-        scale = _PROP_HEIGHT[prop_id] * height / unit_height * (0.85 if index == 2 else 1.0)
-        if portrait:  # a tall frame is narrow: a prop sized by height alone would run off its sides
-            scale = min(scale, _PORTRAIT_PROP_SHARE * width / _PROP_UNIT_WIDTH[prop_id])
-        on_water = prop_id == "boat" and water_mid is not None
-        props.append({
-            "id": prop_id, "x": round(xs[index] * width, 1), "scale": round(scale, 3),
-            "y": round(water_mid if on_water else feet - 0.012 * height, 1),
-            "layer": "front" if prop_id in FRONT_PROPS else "back",
-        })
-
-    # characters
     by_id = {c["id"]: c for c in story.get("characters", [])}
     slots = _slots(len(present), aspect_ratio) if present else []
     rows = _portrait_rows(len(slots)) if portrait else [0] * len(slots)
@@ -200,6 +232,7 @@ def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Option
     for index, cid in enumerate(present):
         profile = profile_from_bible(by_id[cid])
         choice = per_character.get(cid, {})
+        decided = resolution["characters"].get(cid)  # the director's pose and face, when the scene has them
         x = slots[index]
         facing = "front" if len(slots) == 1 or abs(x - 0.5) < 0.01 else ("right" if x < 0.5 else "left")
         stagger = len(slots) >= 3 and index % 2 == 1
@@ -213,10 +246,50 @@ def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Option
             "x": round(x * width, 1),
             "y": round(feet - (_BACK_ROW_LIFT * height if back else 0.02 * height if stagger else 0), 1),
             "scale": round(unit * (_BACK_ROW_SCALE if back else 0.96 if stagger else 1.0), 4),
-            "facing": choice.get("facing", facing), "pose": choice.get("pose", "stand"),
-            "expression": choice.get("expression", _expression_for(scene, cid)), "asset_id": asset,
+            "facing": choice.get("facing", facing),
+            "pose": choice.get("pose") or (decided["pose"]["id"] if decided else "stand"),
+            "expression": choice.get("expression") or (decided["expression"]["id"] if decided else _expression_for(scene, cid)),
+            "asset_id": asset,
         })
 
+    # props: the ones that stand on the floor take the slots beside the people, in the order they are listed
+    prop_ids = overrides.get("props")
+    if prop_ids is None:
+        prop_ids = resolution["draw_props"]
+    floor_slots = ([0.22, 0.78, 0.5, 0.35, 0.65] if portrait else [0.14, 0.86, 0.5 if not present else 0.3, 0.7, 0.4])
+    water_mid = None
+    if background["id"] in ("river", "sea"):
+        water_top = horizon + 0.05 * height
+        water_bottom = feet - (0.09 if background["id"] == "river" else 0.10) * height
+        water_mid = (water_top + water_bottom) / 2 + 20
+    writer = next((c for c in characters if c["pose"] == "write_type"), None)
+    clock = resolution["clock"]
+    props, floor_used, wall_used, surface_used = [], 0, 0, 0
+    # desks and tables first, so what goes on them can find them
+    ordered = sorted(prop_ids, key=lambda p: (PROP_LAYOUT.get(p, {}).get("kind") == "surface", prop_ids.index(p)))
+    for prop_id in ordered:
+        if prop_id in PROP_LAYOUT:
+            kind = PROP_LAYOUT[prop_id]["kind"]
+            slot = floor_slots[floor_used % len(floor_slots)] if kind == "floor" else None
+            placed = _place_new_prop(prop_id, slot, wall_used, surface_used, width=width, height=height, feet=feet, floor_y=floor_y,
+                                     portrait=portrait, drawer=place, placed=props, writer_x=writer["x"] if writer else None)
+            floor_used += kind == "floor"
+            wall_used += kind == "wall"
+            surface_used += kind == "surface"
+            if prop_id == "wall_clock" and clock:
+                placed["state"] = clock
+            props.append(placed)
+            continue
+        scale = _prop_scale(prop_id, _PROP_HEIGHT[prop_id], height, width, portrait) * (0.85 if floor_used == 2 else 1.0)
+        on_water = prop_id == "boat" and water_mid is not None
+        props.append({
+            "id": prop_id, "x": round(floor_slots[floor_used % len(floor_slots)] * width, 1), "scale": round(scale, 3),
+            "y": round(water_mid if on_water else feet - 0.012 * height, 1),
+            "layer": "front" if prop_id in FRONT_PROPS else "back",
+        })
+        floor_used += 1
+
+    metaphor = resolution["metaphor"]
     tint_color, tint_opacity = EMOTION_TINT[scene["emotion"]]
     return {
         "version": RENDER_VERSION, "scene_id": scene["id"], "title": scene["title"],
@@ -225,8 +298,11 @@ def compose_scene(story: dict, scene: dict, aspect_ratio: str, overrides: Option
                    "horizon": round(horizon, 1), "feet": round(feet, 1)},
         "template": template_name(len(characters)),
         "time_of_day": scene["time_of_day"], "emotion": scene["emotion"],
-        "weather": overrides.get("weather") or detect_weather(scene["location"], scene.get("visual_description", ""), scene.get("mood", "")),
+        "weather": resolution["weather"] or detect_weather(scene["location"], scene.get("visual_description", ""), scene.get("mood", "")),
         "background": background, "props": props, "characters": characters,
+        "metaphor": {"id": metaphor["id"]} if metaphor and metaphor["id"] else None,
+        "resolution": {"location": resolution["location"], "props": resolution["props"], "characters": resolution["characters"],
+                       "metaphor": metaphor, "summary": resolution["summary"], "v2": resolution["v2"]},
         "overlay": {"tint": {"color": tint_color, "opacity": tint_opacity}, "vignette": EMOTION_VIGNETTE[scene["emotion"]]},
         "warnings": warnings,
     }

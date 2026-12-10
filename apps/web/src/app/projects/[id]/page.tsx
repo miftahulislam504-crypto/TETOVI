@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { JobProgress } from "@/components/job-progress";
+import { ProjectSteps } from "@/components/project-steps";
 import { RenderStudio } from "@/components/render-studio";
 import { SaveTemplate } from "@/components/save-template";
 import { StoryboardView } from "@/components/storyboard-view";
@@ -12,6 +13,7 @@ import { VoiceStudio } from "@/components/voice-studio";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { LANGUAGE_LABEL, STATUS_LABEL, formatSeconds } from "@/lib/format";
+import { projectSteps } from "@/lib/steps";
 import { JOB_FINISHED } from "@/types/project";
 import type { Job, Project, StoryboardCheck, StoryStats } from "@/types/project";
 import type { Character, Scene } from "@/types/story";
@@ -47,8 +49,10 @@ export default function ProjectPage() {
     };
   }, [id]);
 
-  // Read what stops the storyboard from being approved, again after every edit or regeneration.
-  const storyboardKey = project?.storyboard ? project.updated_at : null;
+  // Read what stops the storyboard from being approved, again after every edit or regeneration. The key is the
+  // storyboard itself, not `updated_at`: that is kept to the second, so two quick edits (moving a scene and then
+  // adding one) would leave the list of problems from before the second edit on the screen.
+  const storyboardKey = project?.storyboard ?? null;
   useEffect(() => {
     if (!storyboardKey) {
       setCheck(null);
@@ -164,6 +168,22 @@ export default function ProjectPage() {
     setWarnings([]);
   }
 
+  // Scene structure (Phase 14). A failed change is shown by the storyboard itself, so these let the error propagate.
+  async function addScene(narration: string, title: string, after: string) {
+    setProject(await api.addScene(id, { narration, title: title || undefined, after }));
+    setWarnings([]);
+  }
+
+  async function deleteScene(sceneId: string) {
+    setProject(await api.deleteScene(id, sceneId));
+    setWarnings([]);
+  }
+
+  async function moveScene(sceneId: string, direction: "up" | "down") {
+    setProject(await api.moveScene(id, sceneId, direction));
+    setWarnings([]);
+  }
+
   async function saveCharacter(character: Character) {
     setProject(await api.updateCharacter(id, character));
     setWarnings([]);
@@ -219,6 +239,8 @@ export default function ProjectPage() {
     );
   }
 
+  const steps = projectSteps({ project, problemCount: check ? check.problems.length : null, analyzing });
+
   return (
     <div className="space-y-14">
       <div className="space-y-6">
@@ -245,6 +267,8 @@ export default function ProjectPage() {
           </div>
         </div>
 
+        <ProjectSteps steps={steps} />
+
         {analyzing && job ? <JobProgress job={job} onCancel={stopAnalysis} cancelling={cancelling} /> : null}
         {job?.status === "cancelled" ? (
           <p role="status" className="border border-neutral-300 px-4 py-3 text-sm text-neutral-700">
@@ -269,7 +293,7 @@ export default function ProjectPage() {
         ) : null}
       </div>
 
-      <section className="space-y-4">
+      <section id="step-story" className="scroll-mt-4 space-y-4">
         <h2 className="text-2xl font-semibold">Story</h2>
         <p className="max-w-prose whitespace-pre-wrap font-serif leading-relaxed text-neutral-900">
           {project.story_text}
@@ -300,7 +324,7 @@ export default function ProjectPage() {
       </section>
 
       {project.storyboard ? (
-        <section className="space-y-8">
+        <section id="step-storyboard" className="scroll-mt-4 space-y-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <h2 className="text-2xl font-semibold">Storyboard</h2>
             {project.status === "approved" ? (
@@ -341,26 +365,29 @@ export default function ProjectPage() {
             ratio={project.aspect_ratio}
             onSaveScene={saveScene}
             onSaveCharacter={saveCharacter}
+            onAddScene={addScene}
+            onDeleteScene={deleteScene}
+            onMoveScene={moveScene}
           />
         </section>
       ) : null}
 
       {project.storyboard ? (
-        <section className="space-y-8">
+        <section id="step-voice" className="scroll-mt-4 space-y-8">
           <h2 className="text-2xl font-semibold">Voice</h2>
           <VoiceStudio project={project} onProjectChange={setProject} />
         </section>
       ) : null}
 
       {project.storyboard ? (
-        <section className="space-y-8">
+        <section id="step-visuals" className="scroll-mt-4 space-y-8">
           <h2 className="text-2xl font-semibold">Visuals</h2>
           <VisualStudio project={project} />
         </section>
       ) : null}
 
       {project.storyboard ? (
-        <section className="space-y-8">
+        <section id="step-video" className="scroll-mt-4 space-y-8">
           <h2 className="text-2xl font-semibold">Video</h2>
           <RenderStudio project={project} />
         </section>

@@ -1,6 +1,6 @@
 """Runtime settings, read from environment variables."""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,6 +24,7 @@ class Settings:
     # Phase 3 (voice). Defaults keep code that builds Settings without them working.
     audio_dir: Path = ROOT_DIR / "storage" / "audio"
     voices_config_path: Path = ROOT_DIR / "models" / "voices.json"
+    pronunciation_path: Path = ROOT_DIR / "models" / "pronunciation.bn.json"  # Phase 12.1
     ffmpeg_path: str = "ffmpeg"
     piper_binary: str = "piper"
     tts_timeout_seconds: float = 120.0
@@ -34,6 +35,7 @@ class Settings:
     render_dir: Path = ROOT_DIR / "storage" / "render"
     exports_dir: Path = ROOT_DIR / "storage" / "exports"
     music_dir: Path = ROOT_DIR / "assets" / "music"
+    sfx_dir: Path = ROOT_DIR / "assets" / "sfx"  # Phase 12.7
     fonts_dir: Path = ROOT_DIR / "assets" / "fonts"
     render_workers: int = 0  # 0 = one per CPU core, at most four
     # Phase 6 (rendering on GitHub Actions). Not configured unless a token and a repository are set.
@@ -55,11 +57,6 @@ class Settings:
     llm_cache_enabled: bool = True        # cloud answers the engine accepted are kept, so a rerun is free
     llm_cache_dir: Path = ROOT_DIR / "storage" / "llm_cache"
     groq: GroqSettings = GroqSettings()
-    # Stopping this Codespace from the page. `codespace_name` is set by GitHub inside a Codespace and
-    # empty everywhere else, which is how the API knows there is nothing to stop. The token is a separate secret:
-    # the Codespace's own token may not stop it. It never appears in a repr, a log or an answer.
-    codespace_name: str = ""
-    codespace_token: str = field(default="", repr=False)
 
 
 def _flag(name: str, default: bool) -> bool:
@@ -100,10 +97,9 @@ def get_settings() -> Settings:
             reasoning_effort=os.getenv("GROQ_REASONING_EFFORT", "").strip(),
         ),
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
-        codespace_name=os.getenv("CODESPACE_NAME", "").strip(),
-        codespace_token=os.getenv("CODESPACE_STOP_TOKEN", "").strip(),
         audio_dir=_resolve_path(os.getenv("AUDIO_DIR", "storage/audio")),
         voices_config_path=_resolve_path(os.getenv("VOICES_CONFIG", "models/voices.json")),
+        pronunciation_path=_resolve_path(os.getenv("PRONUNCIATION_FILE", "models/pronunciation.bn.json")),
         ffmpeg_path=os.getenv("FFMPEG_PATH", "ffmpeg"),
         piper_binary=os.getenv("PIPER_BINARY", "piper"),
         tts_timeout_seconds=float(os.getenv("TTS_TIMEOUT_SECONDS", "120")),
@@ -112,6 +108,7 @@ def get_settings() -> Settings:
         render_dir=_resolve_path(os.getenv("RENDER_DIR", "storage/render")),
         exports_dir=_resolve_path(os.getenv("EXPORTS_DIR", "storage/exports")),
         music_dir=_resolve_path(os.getenv("MUSIC_DIR", "assets/music")),
+        sfx_dir=_resolve_path(os.getenv("SFX_DIR", "assets/sfx")),
         fonts_dir=_resolve_path(os.getenv("FONTS_DIR", "assets/fonts")),
         render_workers=int(os.getenv("RENDER_WORKERS", "0")),
         github=GitHubConfig(

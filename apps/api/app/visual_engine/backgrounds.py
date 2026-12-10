@@ -456,5 +456,9 @@ BACKGROUND_DRAWERS: Dict[str, Callable[[Ctx], Dict[str, str]]] = {
 
 
 def draw_background(background_id: str, ctx: Ctx) -> Dict[str, str]:
-    layers = BACKGROUND_DRAWERS[background_id](ctx)
+    drawer = BACKGROUND_DRAWERS.get(background_id)
+    if drawer is None:  # the places of Phase 11 live in places.py, which imports this module
+        from app.visual_engine.places import PLACE_DRAWERS
+        drawer = PLACE_DRAWERS[background_id]
+    layers = drawer(ctx)
     return {name: layers.get(name, "") for name in LAYERS}
