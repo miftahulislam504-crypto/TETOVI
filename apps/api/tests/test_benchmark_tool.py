@@ -36,6 +36,25 @@ class BenchmarkToolTests(unittest.TestCase):
         self.assertRegex(joined, r"[A-Za-z]{2}")  # and English words inside Bengali
         self.assertIn("?", joined)
 
+    def test_the_voice_is_given_the_spoken_text_and_the_report_gives_its_pace(self):
+        from app.tts.placeholder import PlaceholderEngine
+
+        heard = []
+
+        class Recording(PlaceholderEngine):
+            def synthesize(self, text):
+                heard.append(text)
+                return super().synthesize(text)
+
+        registry = VoiceRegistry(list(BUILTIN_VOICES), factories={"placeholder": Recording})
+        with tempfile.TemporaryDirectory() as tmp:
+            text = run_benchmark(registry, "placeholder-bn", Path(tmp), "golden").read_text(encoding="utf-8")
+        self.assertTrue(any("রাত দুইটা" in line for line in heard), heard)       # the digit became words
+        self.assertTrue(any("মাই লাইফ, মাই রুলস" in line for line in heard), heard)  # the dictionary was applied
+        self.assertIn("| Letters/s |", text)
+        self.assertRegex(text, r"Median pace: \*\*\d+\.\d letters per second")
+        self.assertIn("chars_per_second", text)
+
     def test_a_set_with_no_lines_for_the_voice_language_stops_with_a_message(self):
         registry = VoiceRegistry(list(BUILTIN_VOICES))
         with self.assertRaises(SystemExit) as ctx:

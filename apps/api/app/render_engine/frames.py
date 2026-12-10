@@ -64,7 +64,28 @@ class FramePlan:
 
 
 # xfade effect used for each transition type of the story
-XFADE = {"fade": "fadeblack", "dissolve": "fade", "slide": "slideleft"}
+XFADE = {"fade": "fadeblack", "dissolve": "fade", "slide": "slideleft", "whip": "smoothleft", "zoom": "zoomthrough", "flash": "fadewhite"}
+
+
+def zoom_through_expr(zoom: float = 0.6) -> str:
+    """The xfade expression for a zoom-through (Phase 13.4): the picture leaving pushes in while the picture arriving
+    starts pushed in and settles, with a cross-fade between them. FFmpeg's own `zoomin` passes through an almost
+    white, flat frame in the middle (the automatic frame check flagged it), so this one is written out.
+    `P` runs from 1 to 0 over the transition; a0/a1/a2 and b0/b1/b2 read a pixel of each plane of each picture."""
+    za, zb = f"(1+{zoom}*(1-P))", f"(1+{zoom}*P)"
+
+    def sample(source: str, z: str) -> str:
+        x, y = f"clip(W/2+(X-W/2)/{z},0,W-1)", f"clip(H/2+(Y-H/2)/{z},0,H-1)"
+        return f"if(eq(PLANE,0),{source}0({x},{y}),if(eq(PLANE,1),{source}1({x},{y}),{source}2({x},{y})))"
+
+    return f"{sample('a', za)}*P+{sample('b', zb)}*(1-P)"
+
+
+def xfade_argument(kind: str) -> str:
+    """The `transition=...` part of an xfade filter for one of the values of XFADE."""
+    if kind == "zoomthrough":
+        return f"transition=custom:expr='{zoom_through_expr()}'"
+    return f"transition={kind}"
 
 
 def plan_frames(timeline: dict, fps: int) -> FramePlan:
@@ -124,12 +145,14 @@ def scene_svg(scene: dict, assets: dict, timeline_scene: dict, frame: int, fps: 
     t = frame / fps
     progress = 0.0 if end <= start else min(1.0, max(0.0, (t - start) / (end - start)))
     rig = None
+    polish = scene.get("polish")  # Phase 13; a package without it is drawn as in Phase 12
     rig_plan = scene.get("rig")  # Phase 7; a package without it is drawn as in Phase 6
     if rig_plan and rig_plan.get("enabled"):
         rig = poses_for(scene["composition"], scene["composition"]["emotion"], rig_plan.get("lipsync", []),
-                        video_time=t, scene_time=t - start)
+                        video_time=t, scene_time=t - start, polish=polish, scene_seconds=end - start)
     return render_frame(scene["composition"], scene["motion"], assets, progress=progress,
-                        idle_seconds=max(0.0, t - start), pixel_size=size, rig=rig)
+                        idle_seconds=max(0.0, t - start), pixel_size=size, rig=rig,
+                        polish=polish, video_time=t, scene_seconds=end - start)
 
 
 def _encode_piece(piece: Piece, scene: dict, assets: dict, timeline_scene: dict, plan: FramePlan,

@@ -1,7 +1,7 @@
 """Phase 8: project templates."""
 import unittest
 
-from render_fixtures import Env
+from render_fixtures import Env, add_licensed_track
 from app.project_templates import (
     BUILTIN_TEMPLATES, TemplateConflictError, TemplateInputError, TemplateNotFoundError, TemplateService,
 )
@@ -207,8 +207,7 @@ class TemplateServiceTests(unittest.TestCase):
         self.assertEqual((project["voice_id"], notes), ("alt-bn", []))
 
     def test_music_that_is_no_longer_in_the_folder_falls_back_with_a_note(self):
-        self.env.config.music_dir.mkdir(parents=True, exist_ok=True)
-        (self.env.config.music_dir / "calm.mp3").write_bytes(b"x")
+        add_licensed_track(self.env.config.music_dir, "calm.mp3", b"x")
         self.env.service.save_settings(self.env.project_id, {"music": "file", "music_file": "calm.mp3"})
         saved = self.service.create_from_project(self.env.project_id, "With music")
         (self.env.config.music_dir / "calm.mp3").unlink()

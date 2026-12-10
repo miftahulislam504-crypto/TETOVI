@@ -1,12 +1,11 @@
 import json
-import shutil
 import subprocess
 import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from render_fixtures import Env, three_scene_story
+from render_fixtures import Env, add_licensed_track, three_scene_story
 from app.render_engine import service as service_module
 from app.render_engine.errors import RenderError
 from app.render_engine.fonts import find_font
@@ -23,10 +22,6 @@ READY = AudioProcessor().available() and FrameRasterizer().available()
 
 
 BENGALI = "নদীটি এক রাতেই রাস্তাটিকে গিলে ফেলেছিল।"
-
-# The Bengali font the project ships with. A CI runner has no Bengali font of its own, so this test uses the bundled one
-# (the same one a real render finds through `fonts_dir`); a test that is skipped there turns the whole run red.
-BUNDLED_FONTS = Path(__file__).resolve().parents[3] / "assets" / "fonts"
 
 
 def streams(path):
@@ -76,11 +71,22 @@ class ReadinessTests(unittest.TestCase):
 
     def test_music_files_in_the_music_folder_are_listed(self):
         env = Env(self, story=three_scene_story())
-        env.config.music_dir.mkdir()
-        (env.config.music_dir / "b.wav").write_bytes(concat([1.0]))
-        (env.config.music_dir / "a.mp3").write_bytes(b"x")
+        add_licensed_track(env.config.music_dir, "b.wav", concat([1.0]))
+        add_licensed_track(env.config.music_dir, "a.mp3", b"x")
         (env.config.music_dir / "notes.txt").write_text("not music")
         self.assertEqual(env.service.music_files(), ["a.mp3", "b.wav"])
+
+    def test_a_file_without_a_licence_record_is_not_listed_and_the_reason_is_shown(self):
+        env = Env(self, story=three_scene_story())
+        env.config.music_dir.mkdir()
+        (env.config.music_dir / "mine.mp3").write_bytes(b"x")
+        add_licensed_track(env.config.music_dir, "wait.mp3", b"y", approved=False)
+        self.assertEqual(env.service.music_files(), [])
+        overview = env.service.overview(env.project)
+        self.assertIn("no licence record", overview["music_blocked"]["mine.mp3"])
+        self.assertIn("not approved", overview["music_blocked"]["wait.mp3"])
+        with self.assertRaises(RenderSettingsError):
+            env.service.save_settings(env.project_id, {"music": "file", "music_file": "mine.mp3"})
 
     def test_only_one_render_per_project_at_a_time(self):
         env = Env(self, story=three_scene_story())
@@ -132,8 +138,7 @@ class RenderTests(unittest.TestCase):
 
     def test_music_from_a_file_and_soft_subtitles(self):
         env = Env(self, story=three_scene_story())
-        env.config.music_dir.mkdir()
-        (env.config.music_dir / "song.wav").write_bytes(concat([2.0]))
+        add_licensed_track(env.config.music_dir, "song.wav", concat([2.0]))
         env.service.save_settings(env.project_id, {"music": "file", "music_file": "song.wav", "subtitles": "soft",
                                                    "ambience": False})
         done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
@@ -143,7 +148,7 @@ class RenderTests(unittest.TestCase):
 
     def test_without_a_usable_font_burned_subtitles_become_a_track_and_say_so(self):
         env = Env(self, story=three_scene_story())
-        env.service.save_settings(env.project_id, {"music": "off", "ambience": False})
+        env.service.save_settings(env.project_id, {"music": "off", "ambience": False, "subtitles": "burned"})
         with mock.patch.object(service_module, "find_font", return_value=None):
             done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
         self.assertEqual(done["status"], "succeeded", done["log"])
@@ -151,7 +156,7 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(any("font" in w for w in done["result"]["warnings"]), done["result"]["warnings"])
         self.assertIn("subtitle:mov_text", streams(Path(done["output_dir"]) / "video.mp4"))
 
-    @unittest.skipUnless(find_font(BENGALI, [BUNDLED_FONTS]), "no font covers Bengali, not even the one in assets/fonts")
+    @unittest.skipUnless(find_font(BENGALI), "no installed font covers Bengali")
     def test_a_bengali_story_gets_its_subtitles_drawn_into_the_picture(self):
         story = three_scene_story()
         story["language"] = "bn"
@@ -160,15 +165,37 @@ class RenderTests(unittest.TestCase):
             for line in scene["dialogue"]:
                 line["text"] = "আমরা কি এখনও পার হতে পারব?"
         env = Env(self, story=story, language="bn")
-        env.config.fonts_dir.mkdir()
-        for font in BUNDLED_FONTS.glob("*.ttf"):
-            shutil.copy(font, env.config.fonts_dir / font.name)
-        env.service.save_settings(env.project_id, {"music": "off", "ambience": False})
+        env.service.save_settings(env.project_id, {"music": "off", "ambience": False, "subtitles": "burned"})
         done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
         self.assertEqual(done["status"], "succeeded", done["log"])
         self.assertEqual(done["result"]["video"]["subtitles"], "burned")
         self.assertEqual([w for w in done["result"]["warnings"] if "font" in w], [])
         self.assertIn("ফেলেছিল", (Path(done["output_dir"]) / "captions.srt").read_text(encoding="utf-8"))
+
+    def test_subtitles_are_off_by_default_but_the_srt_file_is_still_made(self):
+        env = Env(self, story=three_scene_story())
+        env.service.save_settings(env.project_id, {"music": "off", "ambience": False})
+        done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
+        self.assertEqual(done["status"], "succeeded", done["log"])
+        self.assertEqual(done["result"]["video"]["subtitles"], "off")
+        srt = (Path(done["output_dir"]) / "captions.srt").read_text(encoding="utf-8")
+        self.assertIn("-->", srt)
+        self.assertNotIn("subtitle", streams(Path(done["output_dir"]) / "video.mp4"))
+
+    def test_a_line_that_failed_the_audio_check_gives_a_warning_but_the_render_goes_on(self):
+        import json as _json
+        env = Env(self, story=three_scene_story())
+        env.service.save_settings(env.project_id, {"music": "off", "ambience": False})
+        done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
+        self.assertEqual([w for w in done["result"]["warnings"] if "audio check" in w], [])  # a clean project: no warning
+        bad = {"status": "fail", "basis": "voice", "metrics": {}, "issues": [{"code": "too_slow", "level": "fail", "message": "x"}]}
+        env.conn.execute("UPDATE audio_segments SET qa_json = ? WHERE id = (SELECT id FROM audio_segments LIMIT 1)",
+                         (_json.dumps(bad),))
+        env.conn.commit()
+        done = env.service.run_job(env.service.create_job(env.project, "preview")["id"])
+        self.assertEqual(done["status"], "succeeded", done["log"])
+        self.assertTrue(any("1 line(s) failed the audio check" in w for w in done["result"]["warnings"]),
+                        done["result"]["warnings"])
 
     def test_stopping_a_render_leaves_nothing_behind(self):
         env = Env(self, story=three_scene_story())

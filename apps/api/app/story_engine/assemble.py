@@ -39,6 +39,8 @@ def to_character(card_character: CardCharacter, vocab: Vocabulary) -> Character:
         appearance=", ".join(p for p in parts if p),
         hair=_label(vocab, "hair", card_character.hair), clothing=wardrobe,
         colors=list(card_character.colors), distinctive_features=", ".join(extras) or "none",
+        gender=card_character.gender if card_character.gender in ("male", "female") else "unknown",
+        age_group=card_character.age_group if card_character.age_group in AGE_WORDS else "unknown",
     )
 
 

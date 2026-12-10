@@ -55,9 +55,11 @@ class PropAndWeatherTests(unittest.TestCase):
 
     def test_catalog_lists_everything_the_editor_offers(self):
         data = catalog()
-        self.assertEqual(len(data["backgrounds"]), 10)
-        self.assertEqual(len(data["props"]), 10)
+        self.assertEqual(len(data["backgrounds"]), 24)  # the ten of Phase 4 and the fourteen of Phase 11
+        self.assertEqual(len(data["props"]), 36)  # the ten of Phase 4 and the twenty-six of Phase 11
         self.assertIn("determined", data["expressions"])
+        self.assertEqual(len(data["expressions"]), 15)
+        self.assertEqual(len(data["poses"]), 14)
         self.assertEqual(data["facings"], ["front", "left", "right"])
 
 

@@ -96,6 +96,64 @@ Rig pose একটি সাধারণ dict (`arm_l`, `arm_r`, `elbow_l`, `elb
   নড়াচড়া ও মুখ দেখতে "preview" মানে ছোট একটি ভিডিও render করুন।
 - Character আপলোড করা ছবি হলে rig নেই (ছবি স্থির), শুধু আগের ওঠানামা।
 
+## Phase 11: Scene Graph, Asset Kit, Resolver (আপডেট প্ল্যান v2, 11.1–11.5)
+
+গল্প ও ছবির মাঝে এখন একটিই চুক্তি: **Scene Graph** (`GET /api/projects/{id}/scene-graph`, schema: `schemas/scene_graph.py`)। এটি storyboard থেকে প্রতিবার পড়া হয়, আলাদা করে জমানো নয়, তাই বাসি হতে পারে না।
+
+### পথ
+
+```
+scene.direction (Phase 10 ট্যাগ)  ->  resolver.resolve_scene  ->  composer.compose_scene  ->  svg.render_frame
+                                          |                            |
+                                   registry.py (কোন id-র ছবি আছে)      composition["resolution"] (রিপোর্ট)
+```
+
+- `visual_engine/registry.py`: **একমাত্র জায়গা** যেখানে বন্ধ শব্দভান্ডার (`assets/vocab`) আর আঁকা ছবি জোড়া লাগে। প্রতিটি id হয় `exact` (নিজের ছবি), `close` (হাতে বাছা কাছাকাছি ছবি, কারণসহ) অথবা `none`।
+- `visual_engine/resolver.py`: প্রতিটি জায়গা, জিনিস, ভঙ্গি, মুখ ও প্রতীকের জন্য `{wanted, id, confidence, status, source, reason, alternatives}`। **ছবি না থাকলে ডিফল্ট বসে না**: জায়গা হয় "ছবি নেই" placeholder (ধূসর, কর্ণাকৃতি দাগ), আর রিপোর্টে লাল।
+- `visual_engine/coverage.py`: লাল জিনিসগুলো approve gate-এর সমস্যা হিসেবে (`storyboard-check`, `approve-storyboard`)। "Warning সহ approve" আগের মতোই কাজ করে।
+
+### Confidence ও রং
+
+| confidence | status | রং | মানে |
+| --- | --- | --- | --- |
+| ≥ 0.85 | `ok` | সবুজ | নিজের ছবি আছে |
+| 0.6 – 0.85 | `review` | হলুদ | কাছাকাছি ছবি, বা মডেলের অনুমান, বা সময়ের সঙ্গে খাপ খায় না |
+| < 0.6 | `unresolved` | লাল | ছবি নেই; Approve বন্ধ |
+
+হিসাব: ছবির ভিত্তি মান (exact 1.0; close-এর নিজস্ব সংখ্যা) × উৎসের আস্থা (`hint` 1.0, `model` 0.92, `inherited` 0.85, `default` 0.5) × সময়ের শাস্তি (জায়গা 0.7, জিনিস 0.8, আকাশের জিনিস যেমন রাতে সূর্য 0.4)। প্রতীক (metaphor) ঐচ্ছিক, তাই ছবি না থাকলে সর্বোচ্চ হলুদ। মডেলের দেওয়া সংখ্যা নয়, এই সূত্র; সংখ্যাগুলো প্রারম্ভিক মান, আসল গল্পে মেপে ঠিক হবে।
+
+### নতুন ছবি (সব কোডে আঁকা, বাইরের কোনো ফাইল নেই, তাই `LICENSES.md`-এ যোগ লাগেনি)
+
+| কী | আগে | এখন | ফাইল |
+| --- | --- | --- | --- |
+| জায়গা (vocab 34টি) | 7 exact | **23 exact, 7 close, 4 নেই** (kitchen, hospital, cafe, mosque_front) | `places.py` |
+| জিনিস (vocab 40টি) | 10 | **40 (36 আঁকা + 4টি আকাশ আঁকে: চাঁদ, সূর্য, মেঘ, তারা)** | `props_more.py` |
+| ভঙ্গি (vocab 17টি) | 3 | **13 exact, 3 close (walk_side, laugh, cry), 1 নেই (turn_back)** | `poses.py`, `characters.py` |
+| মুখ (vocab 15টি) | 10 | **15** (pensive, tired, worried, proud, smile যোগ) | `characters.py` |
+| প্রতীক (vocab 12টি) | 0 | **4**: crowd_silhouettes_speech, queue_same_path, puppet_strings, blank_notebook | `metaphors.py` |
+
+ছবি: `docs/images/phase11-places.jpg`, `phase11-props.jpg`, `phase11-poses.jpg`, `phase11-golden-table-16x9.jpg` ও `-9x16.jpg`।
+
+### জিনিস বসানো (`composer._place_new_prop`, `registry.PROP_LAYOUT`)
+
+- **floor:** মেঝেতে চরিত্রদের পাশে slot-এ। **wall:** পেছনের দেয়ালে (জানালা, ঘড়ি, চকবোর্ড, পর্দা)। **surface:** ডেস্কে বা টেবিলে (laptop, বই, খাতা, কলম, ফোন, চায়ের কাপ, সার্টিফিকেট)।
+- সার্ফেস জিনিস আগে খোঁজে আঁকা `desk`/`table`; না পেলে যে জায়গার ব্যাকগ্রাউন্ডে ডেস্ক আঁকা (`registry.BUILTIN_SURFACE`: study_room, library); তাও না থাকলে সামনের মেঝেতে ছোট করে।
+- **লিখছে/টাইপ করছে (`write_type`)** এমন চরিত্রের সামনে ডেস্ক বসে। ডেস্ক না চাওয়া হলে রিপোর্টে `implied` (উৎস) হিসেবে যোগ হয়, চুপচাপ নয়।
+- জায়গা নিজেই যা আঁকে (`registry.BUILTIN_PROPS`, যেমন শোবার ঘরে বিছানা-জানালা-বাতি) তা দ্বিতীয়বার আঁকা হয় না; রিপোর্টে `drawn_by: background`।
+- দেয়াল-ঘড়ি গল্পের লেখা থেকে সময় পড়ে ("রাত ২টা" থেকে 2:00); না পেলে 10:10।
+- এক ছবিতে সর্বোচ্চ ৫টি জিনিস আঁকা হয় (`MAX_PROPS`), বাকিগুলো হলুদ "আঁকা হয়নি" হিসেবে রিপোর্টে। **ব্যবহারকারীর নিজের বাছাই এখনও সর্বোচ্চ ৩** (Phase 4-এর নিয়ম, বদলাইনি)।
+
+### ভঙ্গি
+
+বসা (`sit_chair`, `sit_window`, `write_type`) ও মেঝেতে বসা (`sit_floor`) ভঙ্গিতে কোমর বসার উচ্চতায় নামে, নিচে চেয়ার আঁকা হয়। অন্যগুলো শুধু বাহুর কোণ (`poses.POSE_JOINTS`)। ভিডিওর rig (`rig.py`) একই সংখ্যা থেকে শুরু করে, তাই ছবি, preview আর ভিডিও মেলে। ধরে রাখা হাত (যেমন থুতনিতে) কথা বলার সময় নড়ে না (`HELD_ARMS`)।
+
+### সীমাবদ্ধতা (Phase 11-এর এই অংশে যা নেই)
+
+- বাকি ৪টি জায়গা (রান্নাঘর, হাসপাতাল, ক্যাফে, মসজিদের সামনে) ও ৮টি প্রতীকের ছবি নেই; `turn_back` (পেছন ফেরা) নেই।
+- Character Studio (11.6: character sheet, wardrobe slot, নামহীন ভিড়), Shot planner (11.7), Tier 2 AI background (11.8) এই অংশে নেই।
+- 9:16 ফ্রেমে চরিত্র মাঝখানে থাকায় পেছনের কিছু জিনিস ঢাকা পড়ে (Phase 16.4-এর virtual camera এর সমাধান)।
+- Asset-এর ফরম্যাট Python SVG-ই থাকল, কারণ Remotion spike (9.8)-এর ফল এখনও আসেনি।
+
 ## Frame ও পরিবর্তন
 
 - **Still frame**: `frame.svg?progress=0` (শুরু) ও `progress=1` (শেষ)। শুধু SVG attribute ব্যবহার করে, তাই browser ও FFmpeg একই আঁকে।

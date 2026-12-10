@@ -11,7 +11,9 @@ from typing import Callable, List, Optional
 
 from app.render_engine import audio as audio_mod
 from app.render_engine import synth
-from app.render_engine.captions import build_ass, timeline_srt
+from app.render_engine.effects_bed import build_effects_bed
+from app.render_engine.qa import check_video
+from app.render_engine.captions import build_ass, build_cards_ass, timeline_srt
 from app.render_engine.errors import RenderCancelled, RenderError
 from app.render_engine.fonts import find_font, read_font
 from app.render_engine.frames import plan_frames, render_pieces, scene_svg, load_assets
@@ -39,6 +41,8 @@ class RenderResult:
     subtitles: str
     warnings: List[str] = field(default_factory=list)
     probe: Optional[dict] = None
+    loudness: Optional[dict] = None  # what was measured on the finished mix (Phase 12 / R9)
+    qa: Optional[dict] = None        # the automatic report on the finished file (Phase 13.7)
 
 
 def check_ffmpeg(ffmpeg: str) -> None:
@@ -120,9 +124,22 @@ def render_package(package_dir: Path, out_dir: Path, *, quality_id: str = "final
         meter.report("audio", 0.4)
         ambience = synth.build_bed(tracks["sfx"], total, work / "ambience.wav", work / "synth", kind="ambience",
                                    ffmpeg=ffmpeg, should_cancel=should_cancel)
+        meter.report("audio", 0.6)
+        effects = None
+        if tracks.get("effects"):  # Phase 12.7: only when the setting is on and an approved file was found
+            effects = build_effects_bed(tracks["effects"], total, work / "effects.wav", package.root / "audio" / "sfx",
+                                        ffmpeg=ffmpeg, should_cancel=should_cancel)
         meter.report("audio", 0.7)
+        loudness: dict = {}
         mix = audio_mod.mix_audio(narration, music, ambience, total, work / "mix.wav", timeline["settings"],
-                                  ffmpeg=ffmpeg, should_cancel=should_cancel)
+                                  ffmpeg=ffmpeg, should_cancel=should_cancel, effects=effects, report=loudness)
+        if loudness.get("note"):
+            warnings.append(loudness["note"])
+        elif not loudness.get("within_target"):
+            warnings.append(f"The mix measures {loudness.get('lufs')} LUFS and {loudness.get('true_peak_dbtp')} dBTP, "
+                            f"outside the target of {audio_mod.TARGET_LUFS:g} LUFS and {audio_mod.TRUE_PEAK_LIMIT_DB:g} dBTP.")
+        log(f"Mix loudness: {loudness.get('lufs')} LUFS, true peak {loudness.get('true_peak_dbtp')} dBTP "
+            f"({loudness.get('attempts', 0)} pass(es))")
         meter.report("audio", 1.0)
 
         # Subtitles: a file for the export, and drawn into the picture when asked and possible.
@@ -140,10 +157,22 @@ def render_package(package_dir: Path, out_dir: Path, *, quality_id: str = "final
             else:
                 (work / "fonts").mkdir()
                 shutil.copyfile(info.path, work / "fonts" / info.path.name)
-                (work / "captions.ass").write_text(build_ass(tracks["subtitles"], width, height, info.family), encoding="utf-8")
+                (work / "captions.ass").write_text(build_ass(tracks["subtitles"], width, height, info.family,
+                                                                    bool(timeline["settings"].get("subtitle_highlight"))), encoding="utf-8")
                 ass_name, fonts_dir = "captions.ass", "fonts"
         if mode in ("soft", "both") and tracks["subtitles"]:
             soft = captions
+        card_files: List[str] = []
+        if tracks.get("cards"):  # Phase 13: the title card and the closing card, through the same font
+            font = project.get("font")
+            info = read_font(package.root / font["file"]) if font else None
+            if info is None:
+                warnings.append("No font was available for the title or closing card, so they are not in the video.")
+            else:
+                (work / "fonts").mkdir(exist_ok=True)
+                shutil.copyfile(info.path, work / "fonts" / info.path.name)
+                (work / "cards.ass").write_text(build_cards_ass(tracks["cards"], width, height, info.family), encoding="utf-8")
+                card_files, fonts_dir = ["cards.ass"], "fonts"
         for line in warnings:
             log("Warning: " + line)
 
@@ -151,7 +180,8 @@ def render_package(package_dir: Path, out_dir: Path, *, quality_id: str = "final
         video = out_dir / "video.mp4"
         encode_final(plan, clips, work, mix, video, quality=quality, total_seconds=total,
                      fade_in=timeline["fade_in_seconds"], fade_out=timeline["fade_out_seconds"],
-                     language=project["language"], ass_name=ass_name, fonts_dir=fonts_dir, srt=soft, ffmpeg=ffmpeg,
+                     language=project["language"], ass_name=ass_name, fonts_dir=fonts_dir, srt=soft,
+                     more_ass=card_files, ffmpeg=ffmpeg,
                      on_frame=lambda n: meter.report("encode", n / max(plan.total_frames, 1)), should_cancel=should_cancel)
 
         facts = probe(video, ffmpeg)
@@ -165,10 +195,19 @@ def render_package(package_dir: Path, out_dir: Path, *, quality_id: str = "final
         else:
             warnings.append("ffprobe is not installed, so the finished file was not checked.")
 
+        log("Checking the finished video")
+        qa = check_video(video, expected={"width": width, "height": height, "fps": quality.fps, "duration": total},
+                         facts=facts, timeline=timeline, subtitles=mode, ffmpeg=ffmpeg)
+        for item in qa["checks"]:
+            log(f"Check {item['key']}: {item['status']}. {item['message']}")
+            if item["status"] == "fail":
+                warnings.append(f"Check {item['key']}: {item['message']}")
+
         sheet = _contact_sheet(package, quality, work, out_dir / "storyboard.jpg", ffmpeg)
         meter.report("finish", 1.0)
         return RenderResult(video=video, narration=narration, captions=captions, storyboard=sheet, duration_seconds=total,
-                            width=width, height=height, fps=quality.fps, subtitles=mode, warnings=warnings, probe=facts)
+                            width=width, height=height, fps=quality.fps, subtitles=mode, warnings=warnings, probe=facts,
+                            loudness=loudness, qa=qa)
     except RenderCancelled:
         raise
     finally:

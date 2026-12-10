@@ -164,6 +164,70 @@ ElevenLabs-এর pricing পাতা অনুযায়ী text-to-speech-�
 
 `GET /api/voices` ও state-এ নতুন field: voice-এ `native_emotion`, state-এ `emotion_model`।
 
+## Phase 12: বলার লেখা, audio check, subtitle, CC0 music
+
+### বলার লেখা (12.1): দুটি লেখা আছে
+- **দেখানোর লেখা** আপনার হুবহু লেখা: storyboard ও subtitle-এ এটাই থাকে।
+- **বলার লেখা** voice-কে দেওয়া হয়: `রাত ২টা` থেকে `রাত দুইটা`, `৫০%` থেকে `পঞ্চাশ শতাংশ`, `২:৩০` থেকে `দুইটা ত্রিশ`, `২০২৬` থেকে `দুই হাজার ছাব্বিশ`, `৩.৫` থেকে `তিন দশমিক পাঁচ`। `voice_engine/numbers_bn.py`-তে ১ থেকে ৯৯-এর প্রতিটি সংখ্যার নিজস্ব শব্দ লেখা আছে (বাংলায় নিয়ম নেই); কোনো সংখ্যা কানে ভুল লাগলে ওই ফাইলে বদলান।
+- যে সংখ্যা শব্দে আনা যায়নি (`১.২.৩`, `২৫:৬১`) সেটি অনুমান করা হয় না: ওই লাইনে "Check this line" চিহ্ন আসে।
+- **ইংরেজি শব্দ:** Voice-এ "Through the pronunciation dictionary" (ডিফল্ট) বা "as written" বাছা যায়। ডিফল্টে `models/pronunciation.bn.json` থেকে বাংলা বানান বসে (`My Life, My Rules` থেকে `মাই লাইফ, মাই রুলস`); অভিধানে না থাকা ইংরেজি শব্দ **যেমন আছে তেমন থাকে এবং ওই লাইনে চিহ্ন পড়ে**, কারণ যেকোনো ইংরেজি শব্দ নির্ভুলভাবে বাংলায় লেখার উপায় নেই। অভিধান Voice অংশ থেকেই সম্পাদনা করা যায় (শব্দ যোগ, মোছা, সেভ), অথবা ফাইলে হাতে।
+- অভিধান বা সেটিং বদলালে **শুধু যে লাইনের বলার লেখা বদলায়** সেটি "Outdated" হয়; বাকিগুলো আগের মতো।
+- ইংরেজি project-এ শুধু markdown-চিহ্ন (`*`, `` ` ``, `#`, `_`) সরে; সংখ্যা ও অভিধান শুধু বাংলায়।
+
+### Audio check (12.4): প্রতি লাইনে
+Generate-এর পর প্রতিটি লাইন মাপা হয় (`voice_engine/qa.py`): প্রতি সেকেন্ডে কত অক্ষর বলা হলো, নীরবতার অনুপাত, clipping, সর্বোচ্চ ও গড় মাত্রা।
+
+| ফল | কখন |
+| --- | --- |
+| **Problem (fail)** | voice-এর স্বাভাবিক গতির চেয়ে ৩৫%-এর বেশি ধীর/দ্রুত (গতি জানা থাকলে); প্রায় নীরব; ০.১৫ s-এর কম; ৫৫%-এর বেশি নীরবতা; clipping ০.২%-এর বেশি |
+| **Check this line (warn)** | গতি অনুমান মাত্র হলে গতির সমস্যা; ৩৫%-এর বেশি নীরবতা; সামান্য clipping; অভিধানে-না-থাকা ইংরেজি শব্দ; শব্দে-না-আনা সংখ্যা |
+
+- **স্বাভাবিক গতি** তিন উৎস থেকে, এই ক্রমে: (১) `models/voices.json`-এ voice-এর `chars_per_second` (benchmark রিপোর্ট দেয়); (২) এই project-এ ওই voice-এর আগের ভালো লাইনগুলোর মধ্যমা (অন্তত ৪টি লাইন হলে); (৩) ভাষার ডিফল্ট অনুমান (বাংলা ১৩, ইংরেজি ১২.৫ অক্ষর/সেকেন্ড)। **(৩) মাপা নয়**, তাই এ ক্ষেত্রে গতির সমস্যা শুধু warning।
+- **fail হলে একবার স্বয়ংক্রিয় আবার বানানো হয়**, তারপরও fail হলে লাল চিহ্ন; লাইন চালানো যায়, মুছে যায় না। যে voice-এ credit খরচ হয় (ElevenLabs) তাতে স্বয়ংক্রিয় পুনরাবৃত্তি নেই।
+- Render-এর সময় "N line(s) failed the audio check" সতর্কতা আসে; render আটকায় না।
+- সব সীমা (`±35%` সহ) **প্রারম্ভিক মান**, আসল voice-এ মেপে ঠিক হবে।
+
+### ছন্দ (12.5)
+প্রশ্নের পর বাক্য-বিরতির চেয়ে ০.১০ s বেশি, `...`-এর পর ০.২৫ s বেশি (`text.PACING_EXTRA`)। এই সংখ্যা আমার অনুমান, কানে শুনে ঠিক করা হয়নি। যে লাইনে এর ফলে পরিবর্তন আসে (মাঝের বাক্য `?` বা `...` দিয়ে শেষ) সেটি "Outdated" হবে।
+
+### কণ্ঠ-প্রস্তাব (12.3)
+- চরিত্রে এখন `gender` (`male`/`female`/`unknown`) ও `age_group` (`child`/`teen`/`adult`/`elder`/`unknown`) জমা থাকে: Story Card থেকে; Storyboard-এর Characters অংশে আপনি বদলাতে পারেন। **গল্প না বললে `unknown`**; চেহারার লেখা থেকে লিঙ্গ অনুমান করা হয় না। আগের storyboard-এ দুটোই `unknown` পড়া হয়।
+- Voice অংশে **Suggest voices**: `GET /api/projects/{id}/voice/cast-suggestion`। শুধু চরিত্রের `gender`/`age_group` আর `voices.json`-এর `gender`/`age` মেলানো হয়। লিঙ্গ না-জানা চরিত্রের জন্য, বা যে voice-এর `gender` সেট নেই, প্রস্তাব নেই (কারণসহ বলা হয়)। Placeholder, অচালু ও অন্য ভাষার voice বাদ।
+- বেশি সংলাপের চরিত্র আগে বাছে। বিভিন্ন চরিত্র আলাদা voice পায়, narrator-এর voice-ও এড়ানো হয়; voice কম পড়লে শেয়ার হয় ও লেখা থাকে কার সঙ্গে। যাচাইকৃত (`verified`) voice সমান নম্বরে এগিয়ে।
+- **প্রস্তাব সেভ হয় না।** "Use this voice" বা "Use all suggestions" চাপলে তবেই cast সেভ হয়।
+
+### Voice test (12.2)
+- Voice অংশে **Test a voice**: তিনটি ছোট লাইন (প্রশ্ন, সংখ্যা, লম্বা বাক্য) ওই voice-এ তৈরি হয়, আপনি বাজিয়ে শোনেন, ১-৫ নম্বর দেন। **৪ বা তার বেশি হলে `verified`** (`verified_by: "listening test"`)।
+- কণ্ঠ না শুনে নম্বর দেওয়া যায় না (তিন লাইন তৈরি না থাকলে 409)। Placeholder টোন কখনো `verified` হয় না।
+- নম্বর **সেই voice-এর কনফিগের** (engine, model, speaker...) ছাপসহ জমা থাকে। model বদলালে পুরোনো নম্বর আর গোনা হয় না ("outdated"), নমুনা-ও পুরোনো, আবার শুনতে হয়।
+- `models/voices.json`-এ `"verified": true` লিখলে সেটিও চলে (`verified_by: "config"`)। ElevenLabs-এ test credit খরচ করে: নিশ্চিত না করলে চলে না (`allow_credits`)।
+- API: `GET/POST /api/voices/{id}/test`, `GET /api/voices/{id}/test/{n}/audio`, `PUT/DELETE /api/voices/{id}/rating`। নম্বর `voice_ratings` টেবিলে।
+
+### Subtitle (12.8)
+- **নিচের safe zone ২০%** (৯:১৬ ছবিতে; ফোনের অ্যাপের বোতাম ও নাম নিচের এই অংশ ঢাকে)। চওড়া ও চৌকো ছবিতে আগের মতোই।
+- **ডিফল্ট বন্ধ।** চালালে ছবিতে আঁকা ("Drawn into the picture"), আলাদা track, বা দুটোই।
+- **SRT সবসময় তৈরি হয়** ও ডাউনলোড করা যায়, subtitle বন্ধ থাকলেও (render ফোল্ডারে `captions.srt`, Voice অংশে "Download subtitles")।
+- **শব্দ ধরে highlight** (ঐচ্ছিক, ডিফল্ট বন্ধ): আঁকা subtitle-এ প্রতিটি শব্দ বলার সময় সোনালি হয়। Local TTS শব্দের সময় দেয় না, তাই সময় **অক্ষর-অনুপাতে ভাগ করা অনুমান**; লম্বা শব্দ বেশি সময় পায়। (Forced alignment করা হয়নি।)
+
+### Music ও SFX (12.6, 12.7): শুধু CC0, প্রমাণসহ
+- `assets/music/manifest.json` (এবং `assets/sfx/`) ছাড়া কোনো track ব্যবহার হয় না। প্রমাণ: CC0-1.0 বা PUBLIC-DOMAIN, licence-পাতার ঠিকানা ও দিন, ফাইলের SHA-256 (ফাইল বদলালে বন্ধ), এবং `approved: true` (আপনি শুনে অনুমোদন)।
+- `assets/sources.json` + `python scripts/fetch_assets.py` (`--list`, `--approve <file>`, `--dry-run`): বিস্তারিত `assets/music/README.md`-এ।
+- যে ফাইল ব্যবহার করা যাচ্ছে না, Video অংশে কারণসহ দেখায়। **আগে `assets/music/`-এ নিজে রাখা ফাইল এখন তালিকায় আসবে না**, যতক্ষণ না রেকর্ড থাকে।
+- **SFX বসানো (12.7):** Video অংশে "Sound effects" (ডিফল্ট বন্ধ) চালালে প্রতি scene-এর `sfx[]`-এর শব্দ বসে, **শুধু `assets/sfx/manifest.json`-এর অনুমোদিত CC0 ফাইল থেকে**। রেকর্ডে `"sfx": "door"` লিখে বলা থাকে ফাইলটি কোন শব্দের (`assets/vocab/sfx.json`-এর id)। এক id-র একাধিক ফাইল থাকলে নামে প্রথমটি।
+  - **চলমান শব্দ** (night_ambience, distant_traffic, clock_tick, footsteps, keyboard, crowd_murmur, wind, rain): scene-এর শুরু থেকে শেষ পর্যন্ত লুপ; পরপর scene-এ একই শব্দ চাইলে জুড়ে এক হয়। **একবারের শব্দ** (door, phone_buzz, crowd_laugh): scene শুরুর ০.৩৫ s পরে; `whoosh` cut-এর ঠিক আগে।
+  - **কোনো শব্দের অনুমোদিত ফাইল না থাকলে চুপচাপ বাদ যায় না**: render সতর্কতায় scene ও কারণসহ লেখা হয়। Voice-এর ওপর হালকা ducking; মাত্রা "Effects volume"।
+  - প্রতিটি ফাইল আগে একই গড় মাত্রায় আনা হয় (উৎসভেদে মাত্রা আকাশ-পাতাল আলাদা)। নীরব ফাইল ত্রুটি হিসেবে ধরা পড়ে।
+  - **আসল CC0 SFX ফাইল এখনও repo-তে নেই:** ব্যবস্থা পরীক্ষিত (কৃত্রিম টোন-ফাইল দিয়ে), আসল শব্দে নয়।
+- **Loudness (R9):** চূড়ান্ত mix-এর লক্ষ্য **-14 LUFS (±1)**, true peak **≤ -1 dBTP**। মাপা হয়: একটি gain, 4x oversample-করা limiter, তারপর ফাইলটি মেপে gain/ceiling শুধরে আবার (সর্বোচ্চ ৪ বার)। AAC encode true peak ০.৮-১.৩ dB বাড়ায় (মেপে দেখেছি), তাই mix-কে ১.৫ dB নিচে (-২.৫ dBTP) রাখা হয়, আর শেষে **ভিডিও ফাইলের শব্দ আবার মাপা** হয় (Auto QA)। লক্ষ্যে না পৌঁছলে (খুব ক্ষীণ বা অতি ধারালো শব্দ) সেরা ফল রাখা হয় ও সতর্কতা আসে; চুপচাপ পাস নয়।
+
+### নতুন endpoint ও কনফিগ
+- `PUT /api/projects/{id}/voice/english-words` `{"english_words": "phonetic"|"as_is"}`
+- `GET`/`PUT /api/voice/pronunciation` (পুরো অভিধান `{"entries": {...}}`)
+- `GET /api/projects/{id}/voice`-এ নতুন: `english_words`, `qa_summary`, প্রতি লাইনে `spoken`, `qa`
+- `models/voices.json`-এ ঐচ্ছিক: `chars_per_second` (৩ থেকে ৪০), `gender` (female/male/neutral), `age` (child/young/adult/older)
+- `PRONUNCIATION_FILE` (ডিফল্ট `models/pronunciation.bn.json`)
+- `python -m tools.benchmark_tts` এখন voice-কে বলার লেখা দেয় এবং রিপোর্টে "Letters/s" ও মধ্যমা গতি লেখে।
+
 ## Data ও file
 
 - Audio: `storage/audio/<project_id>/segments/<segment_id>.wav` ও `.../scenes/<scene_id>.wav`

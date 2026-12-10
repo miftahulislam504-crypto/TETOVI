@@ -7,7 +7,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from app.render_engine.errors import RenderError
 from app.render_engine.ffmpeg_run import run_ffmpeg
-from app.render_engine.frames import INTERMEDIATE, Boundary, FramePlan
+from app.render_engine.frames import INTERMEDIATE, Boundary, FramePlan, xfade_argument
 from app.render_engine.quality import Quality
 
 LANGUAGE_TAG = {"bn": "ben", "en": "eng"}
@@ -19,7 +19,7 @@ def render_transition(boundary: Boundary, plan: FramePlan, clips: Dict[str, Path
     the transition, so it starts at once and fills them."""
     out = work / f"{boundary.clip}.mp4"
     seconds = boundary.frames / plan.fps
-    graph = (f"[0:v][1:v]xfade=transition={boundary.kind}:duration={seconds:.4f}:offset=0,"
+    graph = (f"[0:v][1:v]xfade={xfade_argument(boundary.kind)}:duration={seconds:.4f}:offset=0,"
              f"fps={plan.fps},format=yuv420p[v]")
     run_ffmpeg(["-i", str(clips[boundary.tail]), "-i", str(clips[boundary.head]), "-filter_complex", graph,
                 "-map", "[v]", *INTERMEDIATE, "-r", str(plan.fps), "-frames:v", str(boundary.frames), "-an", str(out)],
@@ -36,7 +36,7 @@ def write_concat_list(plan: FramePlan, clips: Dict[str, Path], work: Path) -> Pa
 def encode_final(plan: FramePlan, clips: Dict[str, Path], work: Path, mix: Path, out: Path, *, quality: Quality,
                  total_seconds: float, fade_in: float, fade_out: float, language: str,
                  ass_name: Optional[str] = None, fonts_dir: Optional[str] = None, srt: Optional[Path] = None,
-                 ffmpeg: str = "ffmpeg", on_frame: Optional[Callable[[int], None]] = None,
+                 more_ass: Optional[List[str]] = None, ffmpeg: str = "ffmpeg", on_frame: Optional[Callable[[int], None]] = None,
                  should_cancel: Optional[Callable[[], bool]] = None) -> Path:
     """Join the clips, draw burned subtitles, fade in and out, add the audio and write the MP4.
 
@@ -45,8 +45,8 @@ def encode_final(plan: FramePlan, clips: Dict[str, Path], work: Path, mix: Path,
     """
     listing = write_concat_list(plan, clips, work)
     filters: List[str] = []
-    if ass_name:
-        filters.append(f"ass=filename={ass_name}" + (f":fontsdir={fonts_dir}" if fonts_dir else ""))
+    for name in ([ass_name] if ass_name else []) + list(more_ass or []):  # captions first, cards over them
+        filters.append(f"ass=filename={name}" + (f":fontsdir={fonts_dir}" if fonts_dir else ""))
     filters.append(f"fade=t=in:st=0:d={fade_in:.3f}")
     filters.append(f"fade=t=out:st={max(total_seconds - fade_out, 0):.3f}:d={fade_out:.3f}")
     filters.append("format=yuv420p")

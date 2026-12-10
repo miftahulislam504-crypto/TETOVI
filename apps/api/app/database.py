@@ -135,6 +135,16 @@ CREATE TABLE IF NOT EXISTS voice_settings (
     updated_at TEXT NOT NULL
 );
 
+-- Phase 12.2. How a voice sounded to the person who listened to its test lines (1 to 5). The fingerprint
+-- is the voice as configured then; a different model or speaker makes the rating outdated.
+CREATE TABLE IF NOT EXISTS voice_ratings (
+    voice_id TEXT PRIMARY KEY,
+    score INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    fingerprint TEXT NOT NULL,
+    rated_at TEXT NOT NULL
+);
+
 -- Phase 8. Credits spent on a metered speech service in one credit period (this machine's own count).
 CREATE TABLE IF NOT EXISTS tts_usage (
     period TEXT NOT NULL,
@@ -198,6 +208,9 @@ ADDED_COLUMNS = {
         ("message", "TEXT NOT NULL DEFAULT ''"),
         ("cancel_requested", "INTEGER NOT NULL DEFAULT 0"),
         ("warnings_json", "TEXT"),
+    ),
+    "audio_segments": (
+        ("qa_json", "TEXT"),  # Phase 12.4: the audio check of the line, as JSON
     ),
 }
 

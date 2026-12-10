@@ -15,10 +15,13 @@ PROMPT_RULES = (
 )
 
 
-def scene_problems(story: Story) -> List[str]:
+def scene_problems(story: Story, *, ordered_ids: bool = True) -> List[str]:
+    """`ordered_ids` asks for scene-001, scene-002, ... in story order. That is what a model's answer must look like;
+    a storyboard the person has changed (Phase 14: a scene added, deleted or moved) keeps each scene's id for good, so
+    the approve gate does not ask for it (the ids are already known to be unique and well formed)."""
     problems = []
     expected = [f"scene-{n:03d}" for n in range(1, len(story.scenes) + 1)]
-    if [scene.id for scene in story.scenes] != expected:
+    if ordered_ids and [scene.id for scene in story.scenes] != expected:
         problems.append("scene ids must be scene-001, scene-002, ... in story order")
     for scene in story.scenes:
         silent = sorted({line.character_id for line in scene.dialogue} - set(scene.characters_present))

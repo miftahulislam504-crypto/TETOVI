@@ -88,3 +88,13 @@ python -m tools.eval_story গল্প.txt --expect গল্প.expect.json   
 - উদ্ধৃতির ভেতর উদ্ধৃতি (`“তুই “এত” চিন্তা”`) সংলাপ হিসেবে ধরা হয় না, narration থাকে।
 - Condense mode (গল্প ছোট করা, 10.9) বানানো হয়নি: ঐচ্ছিক ও ডিফল্ট বন্ধ ছিল। গল্প স্বাভাবিক দৈর্ঘ্যে থাকে।
 - এই ট্যাগ থেকে ছবি আঁকা Phase 11-এর কাজ: এখন storyboard-এ ট্যাগ দেখা যায়, কিন্তু অনেকগুলো (বসা, জানালার পাশে, বই ইত্যাদি) এখনো আঁকা যায় না।
+
+## Scene যোগ, মোছা, ক্রম বদল (Phase 14)
+
+Storyboard-এ প্রতিটি scene-কার্ডে: **Move up / Move down**, **Add a scene after this**, **Delete scene** (দুই ধাপে: "Delete this scene?" → "Yes, delete")। API: `POST /api/projects/{id}/scenes` (`{narration, title?, after?}`), `DELETE .../scenes/{scene_id}`, `POST .../scenes/{scene_id}/move` (`{direction: "up"|"down"}`)।
+
+- **Scene-এর id চিরস্থায়ী** (`scene-NNN`)। Voice, ছবির বাছাই ও hash এই id-র নিচে থাকে, তাই সরালে তারা সঙ্গে যায়, মুছলে চলে যায়। "Scene 3" শুধু তালিকায় জায়গা। নতুন scene-এর id = সবচেয়ে বড় ব্যবহৃত সংখ্যা + ১ (চলতি কোনো scene-এর id কখনো নয়)।
+- **নতুন scene-এর কথা আপনার নিজের** (প্রোগ্রাম কিছু লেখে না)। সে আগের scene-এর জায়গা, সময়, চরিত্র, tag ধরে শুরু করে (tag-এর উৎস `inherited` চিহ্নিত; আগের scene-এর `review:` flag আসে না)। সব বদলানো যায়।
+- **Gate সৎ থাকে।** Scene-id ক্রমিক হওয়ার নিয়ম শুধু LLM-এর উত্তরে (`scene_problems(ordered_ids=True)`); approve gate সেটি চায় না। কিন্তু coverage আগের মতোই মেলায়: মুছলে "storyboard holds only N% of the story"; গল্পে নেই এমন কথা যোগ করলে "text that are not in the story"; ক্রম বদলালে "N line(s) ... in a different order"। আপনি জেনেশুনে "approve anyway" করতে পারেন।
+- শেষ scene মোছা যায় না। সীমা ৬০ scene ও `scene-999`।
+- যেকোনো বদলে আগের approve সরে যায়।

@@ -49,7 +49,7 @@ class VisualApiTests(unittest.TestCase):
         pid = self.project_with_storyboard()
         state = self.client.get(f"/api/projects/{pid}/visual").json()
         self.assertEqual([s["status"] for s in state["scenes"]], ["pending", "pending"])
-        self.assertEqual(len(state["catalog"]["backgrounds"]), 10)
+        self.assertEqual(len(state["catalog"]["backgrounds"]), 24)
 
     def test_generate_then_everything_is_ready(self):
         pid = self.project_with_storyboard()

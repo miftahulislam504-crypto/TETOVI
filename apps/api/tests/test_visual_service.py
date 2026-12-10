@@ -71,7 +71,7 @@ class ServiceTests(unittest.TestCase):
         first = state["scenes"][0]
         self.assertEqual((first["background"]["id"], first["template"], first["camera"]), ("river", "duo", "zoom_in"))
         self.assertEqual([c["id"] for c in state["characters"]], ["rahim", "nila"])
-        self.assertEqual(len(state["catalog"]["backgrounds"]), 10)
+        self.assertEqual(len(state["catalog"]["backgrounds"]), 24)
 
     def test_generate_writes_the_frames_and_marks_them_ready(self):
         result = self.service.generate(self.project())

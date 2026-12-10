@@ -18,7 +18,12 @@ from typing import List, Optional
 from app.config import ROOT_DIR
 from app.tts.base import TTSSynthesisError, TTSUnavailableError
 from app.tts.registry import VoiceRegistry, load_voice_specs
-from app.voice_engine.audio import wav_duration
+from app.voice_engine.audio import AudioProcessor, wav_duration
+from app.voice_engine.emotion import Prosody
+from app.voice_engine.pronunciation import Pronunciation, SEED_ENTRIES, load_entries
+from app.voice_engine.qa import count_letters
+from app.voice_engine.speech import SpeechPrep
+from app.voice_engine.text import normalize_text
 
 # (label, text). Each Bengali sentence targets something that commonly goes wrong.
 SENTENCES = {
@@ -76,7 +81,8 @@ def _peak_memory_mb() -> float:
     return peak / 1024 / 1024 if sys.platform == "darwin" else peak / 1024  # bytes on macOS, kilobytes on Linux
 
 
-def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path, case_set: str = "basic") -> Path:
+def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path, case_set: str = "basic",
+                  pronunciation_path: Optional[Path] = None) -> Path:
     """Synthesize every test sentence for `voice_id`; return the path of the report."""
     spec = registry.get(voice_id)
     if spec is None:
@@ -97,21 +103,39 @@ def run_benchmark(registry: VoiceRegistry, voice_id: str, out_dir: Path, case_se
         f"- Test set: {case_set}", "",
         "Speed is measured. Pronunciation and naturalness (1 poor to 5 excellent) are scored by a "
         "native speaker who listens to each file.", "",
-        "| # | Case | Characters | Audio (s) | Time (s) | Real-time factor | Pronunciation | Naturalness | Notes |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "The voice is given the *spoken* text, as in a real video (numbers in words, the pronunciation dictionary), "
+        "so a line such as \"রাত ২টা\" is tested the way it will be used.", "",
+        "| # | Case | Characters | Audio (s) | Time (s) | Real-time factor | Letters/s | Pronunciation | Naturalness | Notes |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    speech = SpeechPrep(spec.language, pronunciation=Pronunciation(load_entries(pronunciation_path) or SEED_ENTRIES))
+    processor = AudioProcessor()
+    rates: List[float] = []
     for number, (label, text) in enumerate(cases, start=1):
+        spoken = speech.apply(normalize_text(text, spec.language))
         started = time.perf_counter()
         try:
-            wav = engine.synthesize(text)
+            wav = engine.synthesize(spoken)
         except (TTSSynthesisError, TTSUnavailableError) as exc:
-            lines.append(f"| {number} | {label} | {len(text)} | failed | | | | | {exc} |")
+            lines.append(f"| {number} | {label} | {len(text)} | failed | | | | | | {exc} |")
             continue
         elapsed = time.perf_counter() - started
         duration = wav_duration(wav)
+        # The pace the audio check uses is measured on trimmed audio, as in a real video; without ffmpeg the raw length is used.
+        spoken_seconds = wav_duration(processor.process(wav, Prosody())) if processor.available() else duration
         (out_dir / f"{number:02d}-{label.replace(' ', '-')}.wav").write_bytes(wav)
         factor = elapsed / duration if duration else float("inf")
-        lines.append(f"| {number} | {label} | {len(text)} | {duration:.2f} | {elapsed:.2f} | {factor:.2f} | | | |")
+        rate = count_letters(spoken) / spoken_seconds if spoken_seconds > 0.2 else 0.0
+        if rate:
+            rates.append(rate)
+        lines.append(f"| {number} | {label} | {len(text)} | {duration:.2f} | {elapsed:.2f} | {factor:.2f} | "
+                     f"{rate:.1f} | | | |")
+    if rates:
+        rates.sort()
+        median = rates[len(rates) // 2] if len(rates) % 2 else (rates[len(rates) // 2 - 1] + rates[len(rates) // 2]) / 2
+        lines += ["", f"- Median pace: **{median:.1f} letters per second.** After listening, put `\"chars_per_second\": {median:.1f}` "
+                  "on this voice in models/voices.json: the audio check of every line uses it as the voice's normal pace "
+                  "(a line more than 35% faster or slower is flagged)."]
     lines += ["", f"- Peak memory of this process: {_peak_memory_mb():.0f} MB (includes loading the voice)", "",
               "A real-time factor below 1 means the voice is generated faster than it plays.", "",
               "Decision (fill in after listening): accept / reject", "",
@@ -133,7 +157,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     registry = VoiceRegistry(load_voice_specs(Path(args.voices_config)), piper_binary=args.piper_binary)
     suffix = "" if args.case_set == "basic" else f"-{args.case_set}"
     out_dir = Path(args.out) if args.out else ROOT_DIR / "storage" / "benchmarks" / f"{args.voice}{suffix}"
-    print(f"Report written to {run_benchmark(registry, args.voice, out_dir, args.case_set)}")
+    print(f"Report written to {run_benchmark(registry, args.voice, out_dir, args.case_set, ROOT_DIR / 'models' / 'pronunciation.bn.json')}")
 
 
 if __name__ == "__main__":

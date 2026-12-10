@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from app.render_engine.asset_manifest import check_folder, sha256_of
 from app.render_engine.errors import RenderCancelled, RenderError
 from app.render_engine.fonts import FontInfo, find_font
 from app.render_engine.github_api import GitHubConfig
@@ -20,14 +21,16 @@ from app.render_engine.pipeline import check_ffmpeg, render_package
 from app.render_engine.quality import DEFAULT_QUALITY, QUALITIES, output_size
 from app.repositories import projects as projects_repo
 from app.repositories import renders as repo
+from app.story_engine.vocab import load_vocabulary
 from app.timeline_engine.ambience import AMBIENCE_LABELS
+from app.timeline_engine.effects import library_from_tracks
 from app.timeline_engine.settings import DEFAULT_SETTINGS, SettingsError, clean_settings
 from app.timeline_engine.timeline import TimelineError, build_timeline, timeline_hash
+from app.visual_engine.polish import plan_polish
 from app.visual_engine.service import VisualService
 from app.voice_engine.lipsync import LipSyncError, lipsync_for_scene
 from app.voice_engine.service import VoiceService
 
-MUSIC_SUFFIXES = (".mp3", ".wav", ".ogg", ".m4a", ".flac")
 KEEP_RENDERS = 5  # finished renders kept per project; older ones are deleted from disk
 EXPORT_FILES = {  # name: (kind, media type)
     "video.mp4": ("video", "video/mp4"), "narration.wav": ("narration", "audio/wav"),
@@ -65,6 +68,7 @@ class RenderConfig:
     ffmpeg: str = "ffmpeg"
     workers: int = 0
     github: GitHubConfig = GitHubConfig()
+    sfx_dir: Optional[Path] = None  # Phase 12.7: approved CC0 sound-effect files; None means there are none
 
 
 EXECUTORS = ("local", "github")
@@ -81,6 +85,7 @@ class Prepared:
     font: Optional[FontInfo]
     render_hash: str
     warnings: List[str] = field(default_factory=list)
+    sfx_files: Dict[str, Path] = field(default_factory=dict)  # file name to path, the effects the timeline uses
 
 
 class JobReporter:
@@ -143,10 +148,21 @@ class RenderService:
     # ---- settings ----------------------------------------------------------------------
 
     def music_files(self) -> List[str]:
-        folder = self.config.music_dir
-        if not folder.is_dir():
-            return []
-        return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in MUSIC_SUFFIXES)
+        """Tracks that may be used: each has a CC0 / public-domain record in manifest.json and was approved
+        (Phase 12.6). The others are listed by `music_blocked` with the reason."""
+        usable, _ = check_folder(self.config.music_dir)
+        return [track.file for track in usable]
+
+    def music_blocked(self) -> Dict[str, str]:
+        _, blocked = check_folder(self.config.music_dir)
+        return blocked
+
+    def sfx_library(self) -> "tuple[Dict[str, str], Dict[str, str]]":
+        """({sfx id: approved file name}, {file name: why it cannot be used}) for assets/sfx (Phase 12.7)."""
+        if self.config.sfx_dir is None:
+            return {}, {}
+        usable, blocked = check_folder(self.config.sfx_dir)
+        return library_from_tracks(usable), blocked
 
     def settings(self, project_id: str) -> dict:
         try:
@@ -201,21 +217,55 @@ class RenderService:
                 music_name = settings["music_file"]
                 music_files[music_name] = self.config.music_dir / music_name
             else:
-                raise TimelineError(f"The music file '{settings['music_file']}' was not found in {self.config.music_dir.name}.")
+                reason = self.music_blocked().get(settings["music_file"])
+                raise TimelineError(f"The music file '{settings['music_file']}' cannot be used: "
+                                    f"{reason or 'it was not found in ' + self.config.music_dir.name}.")
         scenes: Dict[str, dict] = {}
         versions: Dict[str, str] = {}
         warnings: List[str] = []
+        flagged = [seg["id"] for voiced in voice_state["scenes"] for seg in voiced["segments"]
+                   if (seg.get("qa") or {}).get("status") == "fail"]
+        if flagged:
+            shown = ", ".join(flagged[:6]) + (" ..." if len(flagged) > 6 else "")
+            warnings.append(f"{len(flagged)} line(s) failed the audio check ({shown}); they are used as they are. "
+                            "Listen to them in Voice and make them again if they sound wrong.")
         for scene in storyboard["scenes"]:
             built = self.visual.composition(project, scene["id"])
             scenes[scene["id"]] = {"composition": built["composition"], "motion": built["motion"]}
             versions[scene["id"]] = built["version"]
             warnings += [f"{scene['id']}: {w}" for w in built["composition"].get("warnings", [])]
-        timeline = build_timeline(project, voice_state, scenes, settings, music_name)
+        effects = None
+        if settings.get("sound_effects"):
+            library, _ = self.sfx_library()
+            effects = {"scene_sfx": {s["id"]: list((s.get("direction") or {}).get("sfx", []))
+                                     for s in storyboard["scenes"]},
+                       "library": library, "known": load_vocabulary().ids("sfx")}
+        timeline = build_timeline(project, voice_state, scenes, settings, music_name, effects)
+        sfx_files: Dict[str, Path] = {}
+        for clip in timeline["tracks"].get("effects", []):
+            sfx_files[clip["file"]] = self.config.sfx_dir / clip["file"]
+        for gap in timeline.get("effects_missing", []):
+            warnings.append(f"{gap['scene_id']}: the sound effect '{gap['sfx']}' was not added ({gap['reason']}).")
         by_id = {s["id"]: s for s in timeline["scenes"]}
         for scene_id, data in scenes.items():  # the motion plan runs for exactly as long as the scene is on screen
             ts = by_id[scene_id]
             data["motion"] = {**data["motion"], "duration_seconds": round(ts["visual_end"] - ts["visual_start"], 3),
                               "transition_in": ts["transition_in"], "transition_out": ts["transition_out"]}
+
+        if settings.get("polish"):
+            # Phase 13: who walks in and out, the symbol bubbles of the questions and exclamations, the opening punch-in.
+            # Everything comes from the storyboard and the voice track; nothing is made up.
+            order = [s["id"] for s in storyboard["scenes"]]
+            drawn = {sid: [c["id"] for c in data["composition"]["characters"]] for sid, data in scenes.items()}
+            voice_lines = timeline["tracks"]["voice"]
+            for position, scene in enumerate(storyboard["scenes"]):
+                sid = scene["id"]
+                on_screen = drawn[sid]
+                lead = next((c for c in scene.get("characters_present", []) if c in on_screen), on_screen[0] if on_screen else None)
+                scenes[sid]["polish"] = plan_polish(
+                    on_screen, drawn[order[position - 1]] if position > 0 else None,
+                    drawn[order[position + 1]] if position + 1 < len(order) else None, first=position == 0,
+                    lines=[v for v in voice_lines if v["scene_id"] == sid], on_screen=on_screen, main_character=lead)
 
         if settings["character_motion"] == "full":
             # Movement, blinking and a mouth that follows each line of dialogue (Phase 7).
@@ -252,18 +302,34 @@ class RenderService:
 
         font = None
         captions_text = "".join(c["text"] for c in timeline["tracks"]["subtitles"])
-        if settings["subtitles"] in ("burned", "both") and captions_text:
-            font = find_font(captions_text, [self.config.fonts_dir])
-            if font is None:
+        cards_text = "".join(c["text"] for c in timeline["tracks"].get("cards", []))
+        burned = settings["subtitles"] in ("burned", "both") and bool(captions_text)
+        if burned or cards_text:
+            font = find_font((captions_text if burned else "") + cards_text, [self.config.fonts_dir])
+            if font is None and burned and cards_text:  # the subtitles matter more than the cards
+                font = find_font(captions_text, [self.config.fonts_dir])
+                if font is not None:
+                    warnings.append("The font that draws the subtitles cannot draw the title or closing card, "
+                                    "so the card is left out of the video.")
+                    timeline["tracks"].pop("cards", None)
+            elif font is None and cards_text:
+                warnings.append("No installed font can draw the title or closing card, so it is left out of the video. "
+                                "Put a font that supports the language in assets/fonts.")
+                timeline["tracks"].pop("cards", None)
+            if font is None and burned:
                 warnings.append("No installed font can draw these subtitles, so they are a separate track in the video "
                                 "instead of being drawn into the picture. Put a font that supports the language in assets/fonts.")
                 settings = {**settings, "subtitles": "soft"}
                 timeline["settings"]["subtitles"] = "soft"
-        render_hash = timeline_hash(timeline, {"visual": versions, "audio": audio_versions,
-                                               "rig": {sid: data.get("rig") for sid, data in scenes.items()},
-                                               "font": font.family if font else None,
-                                               "uploads": sorted(uploads)})
-        return Prepared(settings, timeline, scenes, uploads, voice_files, music_files, font, render_hash, warnings)
+        extra = {"visual": versions, "audio": audio_versions,
+                 "rig": {sid: data.get("rig") for sid, data in scenes.items()},
+                 "polish": {sid: data.get("polish") for sid, data in scenes.items() if data.get("polish")},
+                 "font": font.family if font else None, "uploads": sorted(uploads)}
+        if sfx_files:  # a replaced file with the same name must show up as a change; no effects, no trace
+            extra["sfx"] = {name: sha256_of(path) for name, path in sorted(sfx_files.items())}
+        render_hash = timeline_hash(timeline, extra)
+        return Prepared(settings, timeline, scenes, uploads, voice_files, music_files, font, render_hash, warnings,
+                        sfx_files)
 
     def _segment_wav(self, project: dict, segment_id: str) -> Optional[Path]:
         path = self.voice.segment_path(project["id"], segment_id)
@@ -291,7 +357,8 @@ class RenderService:
         return {
             "ready": ready and timeline is not None, "checks": checks, "warnings": warnings, "github": github,
             "settings": self.settings(project["id"]), "music_files": self.music_files(),
-            "ambience_labels": AMBIENCE_LABELS,
+            "music_blocked": self.music_blocked(), "ambience_labels": AMBIENCE_LABELS,
+            "sfx_available": sorted(self.sfx_library()[0]), "sfx_blocked": self.sfx_library()[1],
             "qualities": [{"id": q.id, "label": q.label, "fps": q.fps,
                            "width": output_size(aspect, q)[0], "height": output_size(aspect, q)[1]} for q in QUALITIES.values()],
             "default_quality": DEFAULT_QUALITY,
@@ -360,6 +427,8 @@ class RenderService:
             "executor": job["executor"], "cancel_requested": job["cancel_requested"],
             "render_hash": job["render_hash"], "files": files,
             "video": (job["result"] or {}).get("video"),
+            "loudness": (job["result"] or {}).get("loudness"),
+            "qa": (job["result"] or {}).get("qa"),
             "github_run_url": ((job["result"] or {}).get("github") or {}).get("run_url"),
         }
 
@@ -404,7 +473,8 @@ class RenderService:
             facts = {"video": {"width": result.width, "height": result.height, "fps": result.fps,
                                "duration_seconds": result.duration_seconds, "subtitles": result.subtitles,
                                "bytes": result.video.stat().st_size},
-                     "warnings": prepared.warnings + result.warnings, "render_hash": prepared.render_hash}
+                     "warnings": prepared.warnings + result.warnings, "render_hash": prepared.render_hash,
+                     "loudness": result.loudness, "qa": result.qa}
             reporter.log("Finished.")
             (out_dir / "render.log").write_text(repo.get_job(self.conn, job_id)["log"], encoding="utf-8")
             repo.finish(self.conn, job_id, "succeeded", result=facts)
@@ -431,7 +501,8 @@ class RenderService:
         return write_package(package_dir, project=project, timeline=prepared.timeline, scenes=prepared.scenes,
                              voice_files=prepared.voice_files, uploads=prepared.uploads,
                              font_path=prepared.font.path if prepared.font else None,
-                             music_files=prepared.music_files, settings=prepared.settings)
+                             music_files=prepared.music_files, settings=prepared.settings,
+                             sfx_files=prepared.sfx_files)
 
     def export_data(self, project: dict, prepared: Prepared, render: Optional[dict]) -> dict:
         """The content of an export's project.json. `render` is None until the video exists."""

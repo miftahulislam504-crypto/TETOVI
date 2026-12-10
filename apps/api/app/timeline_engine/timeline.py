@@ -16,6 +16,7 @@ import json
 from typing import Dict, List, Optional
 
 from app.timeline_engine.ambience import ambience_for, mood_for
+from app.timeline_engine.effects import place_effects
 from app.visual_engine.motion import MAX_TRANSITION_SHARE, TRANSITION_SECONDS
 from app.voice_engine.subtitles import TimedChunk, build_cues
 
@@ -25,6 +26,12 @@ END_HOLD_SECONDS = 1.0       # after the last word; the final fade happens here
 FADE_IN_SECONDS = 0.5
 FADE_OUT_SECONDS = 0.9
 MUSIC_CROSSFADE_SECONDS = 1.5
+# Phase 13.5 (setting `polish`): the video opens at once (a short fade, the picture punches in) and ends slowly.
+POLISH_FADE_IN_SECONDS = 0.15
+POLISH_FADE_OUT_SECONDS = 1.4
+POLISH_END_HOLD_SECONDS = 1.8
+END_CARD_HOLD_SECONDS = 3.0   # long enough to read a closing message
+TITLE_CARD_START, TITLE_CARD_END = 0.25, 2.85
 
 
 class TimelineError(Exception):
@@ -76,8 +83,12 @@ def _merge_runs(items: List[dict], key: str) -> List[dict]:
 
 
 def build_timeline(project: dict, voice_state: dict, compositions: Dict[str, dict], settings: dict,
-                   music_file_name: Optional[str] = None) -> dict:
-    """`compositions` maps scene id to the composition dict of the visual engine."""
+                   music_file_name: Optional[str] = None, effects: Optional[dict] = None) -> dict:
+    """`compositions` maps scene id to the composition dict of the visual engine.
+
+    `effects` is read only when the setting `sound_effects` is on: `{"scene_sfx": {scene id: [sfx ids]},
+    "library": {sfx id: file name}, "known": [sfx ids of the vocabulary]}` (Phase 12.7).
+    """
     storyboard = project["storyboard"]
     if storyboard is None:
         raise TimelineError("Generate a storyboard first.")
@@ -85,6 +96,14 @@ def build_timeline(project: dict, voice_state: dict, compositions: Dict[str, dic
         raise TimelineError("Generate voice for every scene first.")
     durations = _scene_durations(storyboard, voice_state)
     scenes_in = storyboard["scenes"]
+    # a settings dict that never went through clean_settings has no `polish` and keeps the Phase 12 timeline
+    polish = bool(settings.get("polish", False))
+    end_text = " ".join(str(settings.get("end_card_text") or "").split())
+    end_hold = END_HOLD_SECONDS
+    fade_in, fade_out = FADE_IN_SECONDS, FADE_OUT_SECONDS
+    if polish:
+        end_hold = max(POLISH_END_HOLD_SECONDS, END_CARD_HOLD_SECONDS if end_text else 0.0)
+        fade_in, fade_out = POLISH_FADE_IN_SECONDS, POLISH_FADE_OUT_SECONDS
 
     # 1. Narration clock: scenes one after another.
     cursor, spans = 0.0, []
@@ -93,7 +112,7 @@ def build_timeline(project: dict, voice_state: dict, compositions: Dict[str, dic
         spans.append((cursor, cursor + seconds))
         cursor += seconds
     narration_end = cursor
-    total = narration_end + END_HOLD_SECONDS
+    total = narration_end + end_hold
 
     # 2. Transitions sit on the cuts. The scene's own `transition` leads into the next scene.
     cuts = []
@@ -166,18 +185,41 @@ def build_timeline(project: dict, voice_state: dict, compositions: Dict[str, dic
                 sfx.append(clip)
         sfx.sort(key=lambda c: (c["start"], c["sound"]))
 
+    placed, missing_effects = [], []
+    if settings.get("sound_effects") and effects is not None:
+        placed, missing_effects = place_effects(scenes_out, effects.get("scene_sfx", {}), effects.get("library", {}),
+                                                effects.get("known", []), auto_whoosh=polish)
+
     timeline = {
         "version": TIMELINE_VERSION,
         "project_id": project["id"], "title": project["title"], "language": project["language"],
         "aspect_ratio": project["aspect_ratio"],
         "duration_seconds": _round(total), "narration_seconds": _round(narration_end),
-        "fade_in_seconds": FADE_IN_SECONDS, "fade_out_seconds": FADE_OUT_SECONDS,
+        "fade_in_seconds": fade_in, "fade_out_seconds": fade_out,
         "scenes": scenes_out,
         "tracks": {"voice": voice_track, "subtitles": captions, "music": music, "sfx": sfx},
         "settings": {**{k: settings[k] for k in ("subtitles", "music", "music_volume", "ambience", "ambience_volume")},
                      # settings made before Phase 7 have no such key and keep the old, basic movement
                      "character_motion": settings.get("character_motion", "basic")},
     }
+    if polish:  # likewise: a timeline made without polish has no trace of it
+        timeline["settings"]["polish"] = True
+        cards = []
+        if settings.get("title_card") and project.get("title"):
+            cards.append({"kind": "title", "text": " ".join(str(project["title"]).split()),
+                          "start": TITLE_CARD_START, "end": _round(min(TITLE_CARD_END, narration_end))})
+        if end_text:
+            cards.append({"kind": "end", "text": end_text, "start": _round(narration_end + 0.1),
+                          "end": _round(total - 0.2)})
+        if cards:
+            timeline["tracks"]["cards"] = cards
+    if settings.get("subtitle_highlight"):  # left out when off, so the timeline of every other project is unchanged
+        timeline["settings"]["subtitle_highlight"] = True
+    if settings.get("sound_effects"):  # likewise: a timeline without effects has no trace of them
+        timeline["settings"]["sound_effects"] = True
+        timeline["settings"]["effects_volume"] = settings.get("effects_volume", 0.5)
+        timeline["tracks"]["effects"] = placed
+        timeline["effects_missing"] = missing_effects
     return timeline
 
 

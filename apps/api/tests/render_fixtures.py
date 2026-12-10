@@ -76,7 +76,8 @@ class Env:
         self.voice = VoiceService(self.conn, registry, PROCESSOR, self.root / "audio")
         self.visual = VisualService(self.conn, self.root / "frames", FrameRasterizer())
         self.config = RenderConfig(render_dir=self.root / "render", exports_dir=self.root / "exports",
-                                   music_dir=self.root / "music", fonts_dir=self.root / "fonts", ffmpeg="ffmpeg", workers=2)
+                                   music_dir=self.root / "music", fonts_dir=self.root / "fonts", ffmpeg="ffmpeg", workers=2,
+                                   sfx_dir=self.root / "sfx")
         self.service = RenderService(self.conn, self.voice, self.visual, self.config)
         project = projects_repo.create_project(self.conn, title="River", story_text="A story.", language=language,
                                                aspect_ratio="16:9", voice_id=f"placeholder-{language}")
@@ -89,3 +90,22 @@ class Env:
     @property
     def project(self):
         return projects_repo.get_project(self.conn, self.project_id)
+
+
+def add_licensed_track(folder, name, data, *, approved=True, license="CC0-1.0", sha256=None, sfx=None):
+    """Put an audio file in `folder` with the licence record Phase 12.6 requires for it to be usable."""
+    import hashlib
+    import json
+    from pathlib import Path
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(data)
+    manifest = folder / "manifest.json"
+    tracks = json.loads(manifest.read_text(encoding="utf-8"))["tracks"] if manifest.is_file() else []
+    tracks.append({"file": name, "title": name, "author": "test", "mood": "calm", "license": license,
+                   "license_url": "https://example.org/cc0", "license_checked": "2026-12-05",
+                   "source_url": "https://example.org/" + name, "approved": approved,
+                   "sha256": sha256 or hashlib.sha256(data).hexdigest()})
+    if sfx is not None:  # a sound effect: the id in assets/vocab/sfx.json it is the sound of (Phase 12.7)
+        tracks[-1]["sfx"] = sfx
+    manifest.write_text(json.dumps({"tracks": tracks}), encoding="utf-8")

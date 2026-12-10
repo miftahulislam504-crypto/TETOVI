@@ -6,7 +6,7 @@ from render_fixtures import compositions_for, fake_voice_state, project_dict, th
 from app.timeline_engine.ambience import ambience_for, mood_for
 from app.timeline_engine.settings import DEFAULT_SETTINGS, SettingsError, ambience_gain_db, clean_settings, music_gain_db
 from app.timeline_engine.timeline import (
-    END_HOLD_SECONDS, MIN_SCENE_SECONDS, TimelineError, build_timeline, effective_transition, timeline_hash,
+    END_HOLD_SECONDS, MIN_SCENE_SECONDS, POLISH_END_HOLD_SECONDS, TimelineError, build_timeline, effective_transition, timeline_hash,
 )
 from app.voice_engine.subtitles import build_cues, format_srt, TimedChunk
 
@@ -20,7 +20,7 @@ def build(story=None, durations=(6.0, 5.0, 4.0), **setting_changes):
 class SettingsTests(unittest.TestCase):
     def test_defaults_fill_in_whatever_is_missing(self):
         self.assertEqual(clean_settings(None), DEFAULT_SETTINGS)
-        self.assertEqual(clean_settings({"music": "off"})["subtitles"], "burned")
+        self.assertEqual(clean_settings({"music": "off"})["subtitles"], "off")  # Phase 12.8: off unless asked for
 
     def test_bad_values_are_refused(self):
         for bad in ({"subtitles": "huge"}, {"music": "loud"}, {"music_volume": 1.5}, {"music_volume": True},
@@ -78,7 +78,9 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual([s["start"] for s in tl["scenes"]], [0.0, 6.0, 11.0])
         self.assertEqual(ends[:2], [6.0, 11.0])
         self.assertEqual(tl["narration_seconds"], 15.0)
-        self.assertEqual(tl["duration_seconds"], 15.0 + END_HOLD_SECONDS)
+        # Phase 13: with polish (the default) the video holds a little longer after the last word, for the slower ending
+        self.assertEqual(tl["duration_seconds"], 15.0 + POLISH_END_HOLD_SECONDS)
+        self.assertEqual(build(polish=False)["duration_seconds"], 15.0 + END_HOLD_SECONDS)  # the Phase 12 timeline
         self.assertEqual(ends[2], tl["duration_seconds"])  # the last scene holds through the end
 
     def test_transitions_are_centred_on_the_cut(self):
@@ -145,11 +147,11 @@ class TimelineTests(unittest.TestCase):
 
     def test_ambience_clips_join_across_scenes_and_can_be_switched_off(self):
         sounds = [(c["sound"], c["start"], c["end"]) for c in build()["tracks"]["sfx"]]
-        self.assertEqual(sounds, [("water", 0.0, 11.0), ("wind_soft", 11.0, 16.0)])  # the third scene is in a village
+        self.assertEqual(sounds, [("water", 0.0, 11.0), ("wind_soft", 11.0, 15.0 + POLISH_END_HOLD_SECONDS)])  # the third scene is in a village
         story = three_scene_story()
         story["scenes"][2]["location"] = "river"
         joined = [(c["sound"], c["start"], c["end"]) for c in build(story)["tracks"]["sfx"]]
-        self.assertEqual(joined, [("water", 0.0, 15.0 + END_HOLD_SECONDS)])
+        self.assertEqual(joined, [("water", 0.0, 15.0 + POLISH_END_HOLD_SECONDS)])
         self.assertEqual(build(ambience=False)["tracks"]["sfx"], [])
 
     def test_it_refuses_to_build_without_voice_or_storyboard(self):

@@ -49,7 +49,8 @@ class Scorecard(unittest.TestCase):
 class VocabularyRoute(unittest.TestCase):
     def test_the_editor_can_list_the_allowed_places(self):
         body = TestClient(create_app()).get("/api/vocabulary").json()
-        self.assertIn({"id": "library", "label": "library"}, body["locations"])
+        self.assertIn({"id": "library", "label": "library", "art": "exact"}, body["locations"])  # Phase 11 added `art`
+        self.assertIn({"id": "kitchen", "label": "kitchen", "art": "none"}, body["locations"])
         self.assertGreater(len(body["poses"]), 10)
 
 

@@ -19,7 +19,13 @@ from app.story_engine.scene_builder import scene_problems
 Validator = Callable[[Story], List[str]]
 SourceValidator = Callable[[Story, Optional[str]], List[str]]
 
-VALIDATORS: List[Validator] = [bible_problems, scene_problems, validators.vocabulary_problems]
+
+
+def _scene_problems_for_the_gate(story: Story) -> List[str]:
+    return scene_problems(story, ordered_ids=False)  # scenes can be added, deleted and moved (Phase 14)
+
+
+VALIDATORS: List[Validator] = [bible_problems, _scene_problems_for_the_gate, validators.vocabulary_problems]
 SOURCE_VALIDATORS: List[SourceValidator] = [
     validators.coverage_problems,
     validators.repetition_problems,

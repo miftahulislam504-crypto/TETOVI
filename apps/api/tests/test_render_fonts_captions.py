@@ -40,7 +40,7 @@ class CaptionLayoutTests(unittest.TestCase):
 
     def test_a_tall_picture_keeps_captions_clear_of_the_bottom_strip(self):
         size, bottom, side = caption_layout(1080, 1920)
-        self.assertGreaterEqual(bottom / 1920, 0.14)
+        self.assertGreaterEqual(bottom / 1920, 0.19)  # Phase 12.8: 20%, the phone apps' bottom strip
         self.assertGreater(size, caption_layout(1080, 1080)[0])  # larger text for a phone
         self.assertLessEqual(side / 1080, 0.06)
 
@@ -51,13 +51,13 @@ class CaptionLayoutTests(unittest.TestCase):
     def test_the_shape_decides_not_the_size(self):
         for width, height in ((540, 960), (720, 1280), (1080, 1920)):
             size, bottom, _ = caption_layout(width, height)
-            self.assertAlmostEqual(bottom / height, 0.15, places=2)
+            self.assertAlmostEqual(bottom / height, 0.20, places=2)
             self.assertAlmostEqual(size / width, 0.056, places=2)
 
     def test_ass_uses_the_layout(self):
         ass = build_ass(CAPTIONS, 1080, 1920, "F")
         self.assertIn(",F,60,", ass)
-        self.assertIn(",0,2,54,54,288,1", ass)  # shadow, bottom-centre, side margins, bottom margin, encoding
+        self.assertIn(",0,2,54,54,384,1", ass)  # shadow, bottom-centre, side margins, bottom margin, encoding
 
     def test_captions_never_leave_the_picture(self):
         for width, height in ((1920, 1080), (1080, 1920), (1080, 1080), (640, 360), (360, 640)):

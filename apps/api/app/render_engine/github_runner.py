@@ -166,7 +166,8 @@ def run(env=None, *, post: Post = _post) -> int:
                  "bytes": result.video.stat().st_size}
         seconds = round(time.monotonic() - started, 1)
         log(f"Done in {seconds} s.")
-        return finish({"ok": True, "video": facts, "warnings": list(result.warnings), "render_seconds": seconds})
+        return finish({"ok": True, "video": facts, "warnings": list(result.warnings), "render_seconds": seconds,
+                       "loudness": result.loudness, "qa": result.qa})
     except RenderError as exc:
         log(f"Failed: {exc}")
         print(_annotation(str(exc)), flush=True)

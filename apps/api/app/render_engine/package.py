@@ -58,7 +58,7 @@ def _sha256(path: Path) -> str:
 
 def write_package(root: Path, *, project: dict, timeline: dict, scenes: Dict[str, dict], voice_files: Dict[str, Path],
                   uploads: Dict[str, tuple], font_path: Optional[Path], music_files: Dict[str, Path],
-                  settings: dict) -> Path:
+                  settings: dict, sfx_files: Optional[Dict[str, Path]] = None) -> Path:
     """`scenes` maps scene id to {"composition", "motion"}; `uploads` maps asset id to (mime, path)."""
     root = Path(root)
     if root.exists():
@@ -93,6 +93,10 @@ def write_package(root: Path, *, project: dict, timeline: dict, scenes: Dict[str
         shutil.copyfile(path, target)
     for name, path in music_files.items():
         target = root / "audio" / "music" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    for name, path in (sfx_files or {}).items():
+        target = root / "audio" / "sfx" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
     (root / "subtitles").mkdir()
@@ -142,6 +146,32 @@ def _rig_problems(scene_id: str, rig, *, scene: dict) -> List[str]:
     return problems
 
 
+def _polish_problems(scene_id: str, polish, *, scene: dict) -> List[str]:
+    """Problems in the optional "polish" of a scene file (Phase 13). A package without one is valid."""
+    if polish is None:
+        return []
+    if not isinstance(polish, dict):
+        return [f"scenes/{scene_id}.json has a polish plan that is not valid."]
+    problems: List[str] = []
+    for key in ("enter", "exit"):
+        value = polish.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            problems.append(f"The {key} list of {scene_id} is not a list of character ids.")
+    start, end = float(scene["visual_start"]), float(scene["visual_end"])
+    for item in polish.get("bubbles", []):
+        try:
+            first, last = float(item["start"]), float(item["end"])
+            ok = item["type"] in ("speech", "thought") and item["icon"] in ("question", "exclaim") and str(item["character_id"])
+        except (KeyError, TypeError, ValueError):
+            problems.append(f"A bubble of {scene_id} is incomplete.")
+            continue
+        if not ok:
+            problems.append(f"A bubble of {scene_id} has an unknown type or symbol.")
+        elif last <= first or first < start - 0.002 or last > end + 0.65:
+            problems.append(f"A bubble of {scene_id} does not fit inside the scene.")
+    return problems
+
+
 def validate_package(root: Path) -> List[str]:
     """Every problem that would make a render fail or come out wrong, in plain words."""
     root = Path(root)
@@ -185,6 +215,7 @@ def validate_package(root: Path) -> List[str]:
                 problems.append(f"scenes/{sid}.json has no composition or motion plan.")
             else:
                 problems += _rig_problems(sid, data.get("rig"), scene=scene)
+                problems += _polish_problems(sid, data.get("polish"), scene=scene)
                 composition = data["composition"]
                 wanted = {composition["background"].get("asset_id")} | {c.get("asset_id") for c in composition["characters"]}
                 for asset_id in filter(None, wanted):
@@ -225,6 +256,12 @@ def validate_package(root: Path) -> List[str]:
     for clip in timeline["tracks"]["sfx"]:
         if clip["sound"] not in AMBIENCE or clip["sound"] not in AMBIENCE_LABELS:
             problems.append(f"Unknown ambient sound '{clip['sound']}'.")
+    for clip in timeline["tracks"].get("effects", []):  # Phase 12.7; a timeline without effects has no such track
+        if not (root / "audio" / "sfx" / clip["file"]).is_file():
+            problems.append(f"The sound-effect file '{clip['file']}' is missing.")
+        if clip["mode"] not in ("loop", "once") or float(clip["end"]) <= float(clip["start"]) \
+                or float(clip["end"]) > total + 0.002:
+            problems.append(f"The sound effect '{clip['sfx']}' has a bad place on the timeline.")
 
     if timeline["settings"]["subtitles"] in ("burned", "both") and cues:
         font = project.get("font")

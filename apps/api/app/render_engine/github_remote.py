@@ -360,7 +360,8 @@ def _collect(service, job: dict, reporter, client, run: dict, remote: dict, out_
     data["render"] = {k: video[k] for k in ("width", "height", "fps", "duration_seconds")}
     (out_dir / "project.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     facts = {"video": video, "warnings": list(remote.get("warnings") or []) + list(result.get("warnings") or []),
-             "render_hash": job["render_hash"], "github": {**remote, "render_seconds": result.get("render_seconds")}}
+             "render_hash": job["render_hash"], "github": {**remote, "render_seconds": result.get("render_seconds")},
+             "loudness": result.get("loudness"), "qa": result.get("qa")}
     reporter.log("Finished.")
     (out_dir / "render.log").write_text(repo.get_job(conn, job_id)["log"], encoding="utf-8")
     shutil.rmtree(work.parent, ignore_errors=True)

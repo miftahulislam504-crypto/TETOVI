@@ -172,3 +172,31 @@ GitHub workflow একই renderer চালায় (`python -m app.render_eng
 
 - Generated music ও ambient sound কান দিয়ে যাচাই করা হয়নি (আমি শুনতে পারি না); পরিমাপ দিয়ে যাচাই: দৈর্ঘ্য, stereo 48 kHz, loudness -16 LUFS ±1.5, ducking-এর সময় music প্রায় 10 dB নামে। Level-এর ধ্রুবক (`synth.py`, `timeline_engine/settings.py`) আপনার কানে ঠিক না লাগলে সেখানে বদলান।
 - সময়: 11 s-এর 1080p/30 fps ভিডিও এক core-এর মেশিনে 49 s লেগেছে (প্রায় 4.4 গুণ)। বেশি core-এ দ্রুত হওয়ার কথা, কারণ টুকরোগুলো সমান্তরালে encode হয়; তা মাপা হয়নি (এখানে একটি core-ই ছিল)।
+
+## Auto QA রিপোর্ট ও loudness (Phase 12-13)
+Render শেষে `render_engine/qa.py` তৈরি ফাইলটিই পরীক্ষা করে (পরিকল্পনা নয়, ফাইল): **format** (মাপ, fps, h264/aac), **duration**, **loudness** (-14 LUFS ±1, true peak ≤ -1 dBTP, encode-এর পরের ফাইলে), **motion** (কত % frame আগেরটি থেকে আলাদা, লক্ষ্য ≥ 90%), **frames** (৮টি নমুনা: সব-কালো, সব-সাদা বা সমতল নয়), **captions** (আঁকা subtitle হলে cue-র সময়ে নিচের অংশে অক্ষরের pixel আছে কি না)।
+- রিপোর্ট **render আটকায় না**: ব্যর্থ check সতর্কতা হয়ে `render.log`-এ ও Video অংশে "Automatic checks"-এ দেখা যায়। যে check করা গেল না তা `skipped` ("not checked"), পাস নয়।
+- Motion-এর মাপ: ১/৪ মাপে luma-র গড় পার্থক্য > 0.003 হলে frame "চলমান"। Encode-করা স্থির ছবির পার্থক্য ঠিক 0, তাই সীমা নিরাপদ; test-এ স্থির ও চলমান কৃত্রিম ভিডিও দিয়ে যাচাই। **Camera-drift ও চরিত্রের idle (শ্বাস, পিটপিট) দুটোই গোনা হয়, আলাদা করে নয়।**
+- Caption-পরীক্ষা সীমিত: cue-হীন মুহূর্ত পেলে তার সঙ্গে তুলনা, নইলে নিচের অংশে সাদা-ঘেঁষা pixel আছে কি না। **উজ্জ্বল পটভূমিতে ফাঁকি দিতে পারে।**
+- Mix-এর মাপ `result.loudness`-এও (`within_target`, `master_peak_limit_dbtp`)। GitHub-এ render হলেও `result.json`-এ আসে।
+
+## Polish (Phase 13)
+
+Setting `polish` (ডিফল্ট চালু; বন্ধ করলে Phase 12-এর ছবিই, timeline-এ তার কোনো চিহ্ন থাকে না)। সব কিছু গল্প ও voice track থেকে নির্ধারিত, কিছু বানানো নয়। কোড: `visual_engine/polish.py` (pure function), plan তৈরি `render_engine/service.py`, প্রতিটি scene-ফাইলে `"polish"`।
+
+| কী | কীভাবে |
+| --- | --- |
+| **প্রবেশ/প্রস্থান** | আগের scene-এ ছিল না এমন চরিত্র নিকটতম পাশ থেকে ০.৯ s-এ হেঁটে আসে (walk clip); পরের scene-এ নেই এমন চরিত্র শেষ ০.৯ s-এ বেরিয়ে যায়। প্রথম scene-এ প্রবেশ নেই, শেষ scene-এ প্রস্থান নেই। **বসা চরিত্র হাঁটে না**, বসার সময় ০.৫৫ s-এ সামান্য নেমে স্থির হয় |
+| **মাথা ঘোরানো** | নীরব চরিত্রের মাথা মাঝেমধ্যে ≤7° কাত হয়ে ফেরে (প্রতি ৫-৮ s)। এটি মাথার কাত, সত্যিকারের পাশ-ফেরা নয় |
+| **Emotion (সময়ের সঙ্গে)** | sad: রং ধীরে ফিকে (ধূসর wash ≤14%); hopeful: ওপর থেকে উষ্ণ আলো বাড়ে (≤26%); tense: vignette ধীরে স্পন্দিত; fearful: camera-র সামান্য কাঁপুনি (≤~5 px)। স্থির tint/vignette আগের মতোই |
+| **Bubble** | সংলাপ `?`/`!`-এ শেষ হলে বক্তার মাথার ওপর speech bubble (লাইন শুরুতে); narration `?`/`!`-এ শেষ হলে মূল চরিত্রের ওপর thought bubble (শেষ কথাগুলোর সময়)। **ভেতরে শুধু চিহ্ন (? !), কোনো লেখা নয়**; পর্দায় না থাকা বক্তার bubble নেই |
+| **Hook** | প্রথম ছবি ১.২ s-এ ২০% কাছ থেকে স্থির হয়; fade-in ০.৫→০.১৫ s |
+| **শেষ** | fade-out ০.৯→১.৪ s, শেষ বিরতি ১.০→১.৮ s |
+| **Title card** (`title_card`, ডিফল্ট বন্ধ) | প্রকল্পের শিরোনাম প্রথম ~২.৬ s |
+| **Closing message** (`end_card_text`, ≤160 অক্ষর) | আপনার নিজের লেখা, শেষ কথার পর; শেষ বিরতি ৩.০ s। Card libass-এ আঁকা (subtitle-এর ফন্ট ও shaping), তাই বাংলা যুক্তাক্ষর ঠিক। ফন্ট না পেলে card বাদ ও সতর্কতা, render ব্যর্থ নয় |
+| **নতুন transition** | `whip` (০.৩ s, দ্রুত পাশ-টান), `zoom` (০.৫৫ s, zoom-through), `flash` (০.৭ s, সাদা fade)। **শুধু আপনি storyboard-এ বাছতে পারেন; LLM-এর prompt-এ এগুলো নেই** (prompt আগের মতোই, cache অটুট) |
+| **Transition-এ SFX** | polish চালু ও Sound effects চালু থাকলে `whip`/`zoom`-এ `whoosh` কাটার ঠিক আগে; ফাইল না থাকলে `missing`-এ রিপোর্ট |
+
+**zoom-through নিজে লেখা:** FFmpeg-এর `zoomin` transition-এর মাঝের frame প্রায় সাদা ও সমতল (spread ০.০) এবং Auto QA-র `frames` check তা ধরেছিল। তাই `frames.zoom_through_expr()` (xfade `custom` expression: বেরোনো ছবি ঢুকে যায়, আসা ছবি বড় থেকে স্থির হয়, মাঝখানে cross-fade)। Test প্রতিটি transition-এর মাঝের frame-এ contrast মাপে।
+
+**QA-র সঙ্গে সম্পর্ক:** পুরো polish-সহ আসল preview render-এ motion 100%, frames "৮টি নমুনায় ছবি আছে"।

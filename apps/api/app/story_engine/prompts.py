@@ -2,7 +2,7 @@
 import json
 from typing import Optional
 
-from app.schemas.story import CameraMove, Emotion, Language, TimeOfDay, Transition
+from app.schemas.story import CameraMove, Emotion, LLM_TRANSITIONS, Language, TimeOfDay
 from app.story_engine import character_builder, scene_builder
 
 LANGUAGE_NAMES = {Language.BN: "Bengali", Language.EN: "English"}
@@ -42,6 +42,11 @@ def _values(enum_cls) -> str:
     return ", ".join(member.value for member in enum_cls)
 
 
+def _transition_values() -> str:
+    # whip, zoom and flash are for the person to pick (Phase 13.4); the model keeps the four it always had
+    return ", ".join(member.value for member in LLM_TRANSITIONS)
+
+
 def system_prompt(language: Language) -> str:
     name = LANGUAGE_NAMES[language]
     return (
@@ -69,7 +74,7 @@ def system_prompt(language: Language) -> str:
         f"- emotion: {_values(Emotion)}\n"
         f"- time_of_day: {_values(TimeOfDay)}\n"
         f"- camera: {_values(CameraMove)}\n"
-        f"- transition: {_values(Transition)}\n\n"
+        f"- transition: {_transition_values()}\n\n"
         "Top-level keys: title, language, summary, characters, scenes. "
         f'The language value must be "{language.value}".\n\n'
         "Example of the exact shape (the example has fewer scenes only to stay short):\n"

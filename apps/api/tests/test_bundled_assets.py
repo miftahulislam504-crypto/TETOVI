@@ -77,8 +77,8 @@ class BurnedSubtitleTests(unittest.TestCase):
     def test_bengali_text_is_drawn_into_the_picture_in_the_caption_band_only(self):
         frame, log = self.burn("স্ত ক্ষ দ্ব ন্ত — বিদ্যালয়ের ছাত্রছাত্রীরা\nMy Life, My Rules ২টা")
         self.assertIn("Loading font file 'fonts/HindSiliguri-Regular.ttf'", log)  # libass found the bundled font
-        in_band = self.bright(frame, 1080, 1920, 0.78, 0.88)  # the 9:16 caption sits about 15% above the bottom
-        elsewhere = self.bright(frame, 1080, 1920, 0.0, 0.70) + self.bright(frame, 1080, 1920, 0.92, 1.0)
+        in_band = self.bright(frame, 1080, 1920, 0.70, 0.82)  # the 9:16 caption sits 20% above the bottom (Phase 12.8)
+        elsewhere = self.bright(frame, 1080, 1920, 0.0, 0.68) + self.bright(frame, 1080, 1920, 0.84, 1.0)
         self.assertGreater(in_band, 2000)  # a drawn line of text, not an empty box
         self.assertEqual(elsewhere, 0)     # and nothing else
 

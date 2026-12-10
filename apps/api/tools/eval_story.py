@@ -31,6 +31,8 @@ from app.story_engine.story_card import PALETTE
 from app.story_engine.textutil import compare_key, mixed_script_tokens
 from app.story_engine import validators
 from app.story_engine.vocab import UNKNOWN, load_vocabulary
+from app.visual_engine import registry
+from app.visual_engine.coverage import visual_problems
 
 
 class MockDirector:
@@ -150,6 +152,13 @@ def evaluate(path: Path, llm, expect: Optional[dict] = None, language: str = "bn
     report.scores.append(Score("Scenes whose place is unresolved (shown red)", f"{len(unresolved)} / {len(places)}", "0", len(unresolved) == 0))
     silent = [s.id for s in story.scenes if s.direction and s.direction.sources.get("location") == "default"]
     report.scores.append(Score("Places put in quietly as a default", str(len(silent)), "0", not silent))
+    # Phase 11: a place can be in the vocabulary and still have no picture. That is red too.
+    board = story.model_dump(mode="json")
+    pictureless = [p for p in visual_problems(board)]
+    report.scores.append(Score("Pictures missing for a place, prop or pose (red, blocks approval)", str(len(pictureless)), "0", not pictureless))
+    drawn = [s.direction.location for s in story.scenes if s.direction and vocab.has("locations", s.direction.location)]
+    with_art = [p for p in drawn if registry.location_art(p) is not None]
+    report.scores.append(Score("Places that have a picture", f"{len(with_art)} / {len(places)}", "all", len(with_art) == len(places) if places else None))
     expected_places = (expect or {}).get("places")
     if expected_places:
         hit = sum(1 for n, place in expected_places.items() if int(n) <= len(story.scenes)
@@ -166,7 +175,7 @@ def evaluate(path: Path, llm, expect: Optional[dict] = None, language: str = "bn
 
 def validators_all(story, source) -> List[str]:
     from app.story_engine.gate import storyboard_problems
-    return storyboard_problems(story, source)
+    return storyboard_problems(story, source) + visual_problems(story.model_dump(mode="json"))
 
 
 def print_report(report: Report) -> None:
